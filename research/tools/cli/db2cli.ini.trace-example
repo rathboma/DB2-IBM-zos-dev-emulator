@@ -1,0 +1,5 @@
+[COMMON]
+Trace=1
+TraceFileName=/tmp/cli-work/logs/cli.trc
+TraceComm=1
+TraceFlush=1

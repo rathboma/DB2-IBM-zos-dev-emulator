@@ -1,0 +1,231 @@
+# JCC 4.32.28: server grants UNICODEMGR 1208 -> JCC switches DDM strings to UTF-8 (our fake then answered in EBCDIC and JCC rejected TYPDEFNAM)
+# Black-box observation of IBM JCC against our own scripted fake server (/tmp/jcc-work/fakehost.py) or the local Db2 LUW 11.5.8 container.
+# Fake-server log (decoded request trees + hex, '<<' = our replies) first, then JCC's own traceLevel=-1 output. Passwords masked. Stack frames removed.
+
+######## FAKE SERVER WIRE LOG
+=== connection 1 profile=zos cfg={'unicodemgr': '1208', 'srvclsnm': 'DB2', 'prdid': 'DSN12015', 'srvrlslv': 'DSN12015', 'typdef': 'QTDSQL370', 'sbc': '37', 'dbc': '65535', 'mbc': '65535', 'srvnam': 'DSN1', 'extnam': 'DSN1DIST', 'errproc': 'DSNXRRC ', 'rdb': 'DSNLOC1'}
+>> DSS type=1 flags=41 corr=1 len=220
+  1041 EXCSAT len=214
+    115E EXTNAM len=145 84 82 f2 91 83 83 6d 81 97 97 93 89 83 81 a3 89 96 95 40 40 d1 c3 c3 f0 f4 f3 f2 f0 f3 f0 f0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 60  "db2jcc_application  JCC04320300................................-0001root                          Ø.........................0128             "  utf8="��.m�����������@@�����������................................`���.�@@@@@@@@@@@@@@@@@@@@@@@@@@�.........................����@@@@@@@@@@@@@"
+    116D SRVNAM len=13 f1 f2 f7 4b f0 4b f0 4b f1  "127.0.0.1"  utf8="���K�K�K�"
+    115A SRVRLSLV len=12 d1 c3 c3 f0 f4 f3 f2 f0  "JCC04320"  utf8="��������"
+    1404 MGRLVLLS len=28 14 03 00 0a 24 07 00 0b 1c 08 04 b8 24 0f 00 0c 14 40 00 0a 14 74 00 08
+    1147 SRVCLSNM len=12 d8 c4 c2 f2 61 d1 e5 d4  "QDB2/JVM"  utf8="����a���"
+    0000  00 dc d0 41 00 01 00 d6 10 41 00 91 11 5e 84 82  |...A.....A...^..| .ü}....O...j.;db
+    0010  f2 91 83 83 6d 81 97 97 93 89 83 81 a3 89 96 95  |....m...........| 2jcc_application
+    0020  40 40 d1 c3 c3 f0 f4 f3 f2 f0 f3 f0 f0 00 00 00  |@@..............|   JCC04320300...
+    0030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| ................
+    0040  00 00 00 00 00 00 00 00 00 00 00 00 00 60 f0 f0  |.............`..| .............-00
+    0050  f0 f1 99 96 96 a3 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| 01root          
+    0060  40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40  |@@@@@@@@@@@@@@@@|                 
+    0070  80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| Ø...............
+    0080  00 00 00 00 00 00 00 00 00 00 f0 f1 f2 f8 40 40  |..............@@| ..........0128  
+    0090  40 40 40 40 40 40 40 40 40 40 40 00 0d 11 6d f1  |@@@@@@@@@@@...m.|            ..._1
+    00a0  f2 f7 4b f0 4b f0 4b f1 00 0c 11 5a d1 c3 c3 f0  |..K.K.K....Z....| 27.0.0.1...!JCC0
+    00b0  f4 f3 f2 f0 00 1c 14 04 14 03 00 0a 24 07 00 0b  |............$...| 4320............
+    00c0  1c 08 04 b8 24 0f 00 0c 14 40 00 0a 14 74 00 08  |....$....@...t..| ...½..... ...È..
+    00d0  00 0c 11 47 d8 c4 c2 f2 61 d1 e5 d4              |...G....a...    | ...åQDB2/JVM
+>> DSS type=1 flags=01 corr=2 len=38
+  106D ACCSEC len=32
+    11A2 SECMEC len=6 00 03
+    2110 RDBNAM len=22 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  "DSNLOC1           "  utf8="�������@@@@@@@@@@@"
+    0000  00 26 d0 01 00 02 00 20 10 6d 00 06 11 a2 00 03  |.&..... .m......| ..}......_...s..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40                                |@@@@@@          |       
+<< DSS type=3 flags=43 corr=1 EXCSATRD
+    0000  00 4d d0 43 00 01 00 47 14 43 00 0c 11 5e c4 e2  |.M.C...G.C...^..| .(}ä...å.ä...;DS
+    0010  d5 f1 c4 c9 e2 e3 00 1c 14 04 14 03 00 0a 24 07  |..............$.| N1DIST..........
+    0020  00 0a 1c 08 04 b8 24 0f 00 08 14 40 00 09 14 74  |......$....@...t| .....½..... ...È
+    0030  00 08 00 07 11 47 c4 c2 f2 00 08 11 6d c4 e2 d5  |.....G......m...| .....åDB2..._DSN
+    0040  f1 00 0c 11 5a c4 e2 d5 f1 f2 f0 f1 f5           |....Z........   | 1...!DSN12015
+<< DSS type=3 flags=03 corr=2 ACCSECRD
+    0000  00 10 d0 03 00 02 00 0a 14 ac 00 06 11 a2 00 03  |................| ..}......Ð...s..
+>> DSS type=1 flags=41 corr=1 len=59
+  106E SECCHK len=53
+    11A2 SECMEC len=6 00 03
+    2110 RDBNAM len=22 44 53 4e 4c 4f 43 31 20 20 20 20 20 20 20 20 20 20 20  "àë+<!ä............"  utf8="DSNLOC1           "
+    11A0 USRID len=11 74 73 74 75 73 65 72  "ÈËÈÍËÁÊ"  utf8="tstuser"
+    11A1 PASSWORD len=12 3c 6d 61 73 6b 65 64 3e
+    0000  00 3b d0 41 00 01 00 35 10 6e 00 06 11 a2 00 03  |.;.A...5.n......| ..}......>...s..
+    0010  00 16 21 10 44 53 4e 4c 4f 43 31 20 20 20 20 20  |..!.DSNLOC1     | ....àë+<|ä......
+    0020  20 20 20 20 20 20 00 0b 11 a0 74 73 74 75 73 65  |      ....tstuse| .........µÈËÈÍËÁ
+    0030  72 00 0a 11 a1 2a 2a 2a 2a 2a 2a                 |r....******     | Ê...~Ã/,ÁøÏ
+>> DSS type=1 flags=01 corr=2 len=205
+  2001 ACCRDB len=199
+    2110 RDBNAM len=22 44 53 4e 4c 4f 43 31 20 20 20 20 20 20 20 20 20 20 20  "àë+<!ä............"  utf8="DSNLOC1           "
+    210F RDBACCCL len=6 24 07
+    112E PRDID len=12 4a 43 43 30 34 33 32 30  "[ää....."  utf8="JCC04320"
+    2104 PRDDTA len=114 6d 4a 43 43 30 34 33 32 30 31 32 37 2e 30 2e 30 2e 31 20 20 20 20 20 20 20 20 20 64 62 32 6a 63 63 5f 61 70 70 6c 69 63 61 74 69 6f 6e 20 20 74 73 74 75 73 65 72 20 36 4a 43 43 30 34 33 32 30  "_[ää.......................ÀÂ.¦ÄÄ^/øø%ÑÄ/ÈÑ?>..ÈËÈÍËÁÊ..[ää..................................................."  utf8="mJCC04320127.0.0.1         db2jcc_application  tstuser 6JCC04320127.0.0.1                                     "
+    002F TYPDEFNAM len=13 51 54 44 53 51 4c 41 53 43  "éèàëé<.ëä"  utf8="QTDSQLASC"
+    0035 TYPDEFOVR len=28
+      119C CCSIDSBC len=6 04 b8
+      119D CCSIDDBC len=6 04 b0
+      119E CCSIDMBC len=6 04 b8
+      1913 CCSIDXML len=6 04 b8
+    0000  00 cd d0 01 00 02 00 c7 20 01 00 16 21 10 44 53  |........ ...!.DS| .ò}....G......àë
+    0010  4e 4c 4f 43 31 20 20 20 20 20 20 20 20 20 20 20  |NLOC1           | +<|ä............
+    0020  00 06 21 0f 24 07 00 0c 11 2e 4a 43 43 30 34 33  |..!.$.....JCC043| ..........¢ää...
+    0030  32 30 00 72 21 04 6d 4a 43 43 30 34 33 32 30 31  |20.r!.mJCC043201| ...Ê.._¢ää......
+    0040  32 37 2e 30 2e 30 2e 31 20 20 20 20 20 20 20 20  |27.0.0.1        | ................
+    0050  20 64 62 32 6a 63 63 5f 61 70 70 6c 69 63 61 74  | db2jcc_applicat| .ÀÂ.¦ÄÄ¬/øø%ÑÄ/È
+    0060  69 6f 6e 20 20 74 73 74 75 73 65 72 20 36 4a 43  |ion  tstuser 6JC| Ñ?>..ÈËÈÍËÁÊ..¢ä
+    0070  43 30 34 33 32 30 31 32 37 2e 30 2e 30 2e 31 20  |C04320127.0.0.1 | ä...............
+    0080  20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  |                | ................
+    0090  20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20  |                | ................
+    00a0  20 20 20 20 00 0d 00 2f 51 54 44 53 51 4c 41 53  |    .../QTDSQLAS| ........éèàëé<.ë
+    00b0  43 00 1c 00 35 00 06 11 9c 04 b8 00 06 11 9d 04  |C...5...........| ä.......æ.½...¸.
+    00c0  b0 00 06 11 9e 04 b8 00 06 19 13 04 b8           |.............   | ^...Æ.½.....½
+<< DSS type=2 flags=42 corr=1 SECCHKRM
+    0000  00 15 d0 42 00 01 00 0f 12 19 00 06 11 49 00 00  |...B.........I..| ..}â.........ñ..
+    0010  00 05 11 a4 00                                   |.....           | ...u.
+<< DSS type=2 flags=02 corr=2 ACCRDBRM
+    0000  00 5d d0 02 00 02 00 57 22 01 00 06 11 49 00 00  |.].....W"....I..| .)}....ï.....ñ..
+    0010  00 0c 11 2e c4 e2 d5 f1 f2 f0 f1 f5 00 0d 00 2f  |.............../| ....DSN12015....
+    0020  d8 e3 c4 e2 d8 d3 f3 f7 f0 00 16 00 35 00 06 11  |............5...| QTDSQL370.......
+    0030  9c 00 25 00 06 11 9d ff ff 00 06 11 9e ff ff 00  |..%.............| æ.....¸.....Æ...
+    0040  1e 21 35 c7 c1 f0 f0 f0 f0 f0 f1 4b c1 f1 f2 f3  |.!5........K....| ...GA000001.A123
+    0050  4b f2 f6 f1 f2 f1 f1 f1 f6 f3 f4 f5 f6           |K............   | .261211163456
+=== connection 1 closed by client
+
+######## JCC TRACE
+[jcc] BEGIN TRACE_XML_CONFIGURATION_FILE
+[jcc] dsdriverConfigFile=null
+[jcc] END TRACE_XML_CONFIGURATION_FILE
+[jcc] BEGIN TRACE_DRIVER_CONFIGURATION
+[jcc] Driver: IBM Data Server Driver for JDBC and SQLJ 4.32.28
+[jcc] Compatible JRE versions: { 1.6, 1.7, 1.8 }
+[jcc] Target server licensing restrictions: { z/OS: enabled; SQLDS: enabled; iSeries: enabled; DB2 for Unix/Windows: enabled; Cloudscape: enabled; Informix: enabled }
+[jcc] License editions: { O: not found; ZS: not found; IS: not found; AS: not found; EE: not found; PE: not found }
+[jcc] Range checking enabled: true
+[jcc] Bug check level: 0xff
+[jcc] Default fetch size: 64
+[jcc] Default isolation: 2
+[jcc] Collect performance statistics: false
+[jcc] No security manager detected.
+[jcc] Access to package sun.io is permitted by security manager.
+[jcc] JDBC 1 system property jdbc.drivers = null
+[jcc] Java Runtime Environment version 21.0.13.1
+[jcc] Java Runtime Environment vendor = Ubuntu
+[jcc] Java vendor URL = https://ubuntu.com/
+[jcc] Java Virtual Machine specification version = 21
+[jcc] Java Virtual Machine specification vendor = Oracle Corporation
+[jcc] Java Virtual Machine specification name = Java Virtual Machine Specification
+[jcc] Java Virtual Machine implementation version = 21.0.13.1+2-1-24.04.1-Ubuntu
+[jcc] Java Virtual Machine implementation vendor = Ubuntu
+[jcc] Java Virtual Machine implementation name = OpenJDK 64-Bit Server VM
+[jcc] Java Runtime Environment specification version = 21
+[jcc] Java Runtime Environment specification vendor = Oracle Corporation
+[jcc] Java Runtime Environment specification name = Java Platform API Specification
+[jcc] Java class format version number = 65.0
+[jcc] Path of extension directory or directories = null
+[jcc] Operating system name = Linux
+[jcc] Operating system architecture = amd64
+[jcc] File separator ("/" on UNIX) = /
+[jcc] Path separator (":" on UNIX) = :
+[jcc] JCC outputDirectory = /tmp
+[jcc] Using global configuration settings:
+[jcc]   maxTransportObjects = 1000
+[jcc] Dumping all file properties: {  }
+[jcc] END TRACE_DRIVER_CONFIGURATION
+[jcc] BEGIN TRACE_CONNECTS
+[jcc] Attempting connection to 127.0.0.1:50231/DSNLOC1
+[jcc] Using properties: { stripTrailingZerosForDecimalNumbers=0, databaseName=DSNLOC1, apiKey=****, statementConcentrator=0, alternateGroupPortNumber=null, DBSPACETEMP=null, dateFormat=1, planName=null, memberConnectTimeout=-1, traceDirectory=null, encryptionAlgorithm=0, sysSchema=null, accountingInterval=null, password=****, pluginClassName=null, timerLevelForQueryTimeOut=0, retrieveMessagesFromServerOnGetMessage=false, enableSeamlessFailover=0, sqljCloseStmtsWithOpenResultSet=true, sessionTimeZone=null, pkList=null, xaNetworkOptimization=true, maxStatements=0, commandTimeout=0, readOnly=false, LOCKDOWN=no, sslCertLocation=null, SORTINDEX=null, monitorCollectionInterval=0, enableSysplexWLB=false, progressiveStreaming=0, extendedDiagnosticLevel=240, activateDatabase=0, sslClientHostnameValidation=OFF, currentLockTimeout=-2147483647, fullyMaterializeInputStreams=false, traceOption=0, queryTimeoutInterruptProcessingMode=1, clientProgramId=null, PDQPRIORITY=null, SQL_FROM_DBIMPORT=null, clientBidiStringType=-1, CR_LOCKBLOB=null, LOCKSSFU=null, autoCommit=true, alternateGroupServerName=null, STMT_CACHE=null, floatingPointStringFormat=0, NOSHMSG=null, clientAccountingInformation=null, monitorEnabled=0, sslTrustStoreType=null, resultSetHoldabilityForCatalogQueries=0, GCORE=null, LKNOTIFY=yes, DBPATH=., enableAlternateGroupSeamlessACR=false, plugin=null, queryDataSize=0, dateTimeMutation=false, monitorLevel=0, retryIntervalForClientReroute=-1, DBTEMP=/tmp, IFX_FLAT_UCSQ=null, decimalSeparator=0, OPTOFC=null, queryPrefetch=null, enableRowsetSupport=0, allowNextOnExhaustedResultSet=0, streamBufferSize=1048576, traceFileSize=1048576, useCachedCursor=0, enableXACleanTransaction=false, SUBQCACHESZ=10, optimizationProfileToFlush=null, useIdentityValLocalForAutoGeneratedKeys=false, maxRowsetSize=32767, currentPackageSet=null, PSORT_NPROCS=null, timestampOutputType=0, IFX_EXTDIRECTIVES=null, INFORMIXOPCACHE=null, sendDataAsIs=false, enableAlternateServerListFirstConnect=0, STMT_CACHE_DEBUG=null, sslConnection=null, sslKeyStorePassword=****, sqljAvoidTimeStampConversion=false, connectNode=-1, currentExplainSnapshot=null, pluginName=null, extendedTableInfo=0, currentSchema=null, allowUnassignedParameters=0, returnAlias=1, monitoredDataSourceName=null, clientRerouteServerListJNDIName=null, retryWithAlternativeSecurityMechanism=0, useJDBC4DataType=0, description=null, clientApplcompat=null, allowNullResultSetForExecuteQuery=0, SQLSTATS=null, useTransactionRedirect=false, currentQueryOptimization=-2147483647, downgradeHoldCursorsUnderXa=false, loginTimeout=0, decimalStringFormat=0, monitorPort=0, currentDegree=null, maxRetriesForClientReroute=-1, DBDATE=Y4MD-, queryCloseImplicit=0, enableTimeoutOnCursor=true, traceLevel=-1, driverType=4, useJDBC4ColumnNameAndLabelSemantics=0, DB_LOCALE=null, translateForBitData=0, implicitRollbackOption=0, interruptProcessingMode=1, decimalRoundingMode=-2147483647, diagLevelExceptionCode=, useJDBC41DefinitionForGetColumns=0, clientRerouteAlternatePortNumber=null, DBUPSPACE=null, keepDynamic=0, portNumber=50231, enableSeamlessFailoverErrorCodes=null, connectionCloseWithInFlightTransaction=0, enableExtendedDescribe=0, sslKeyStoreLocation=null, DELIMIDENT=false, fullyMaterializeLobData=true, enableExtendedIndicators=0, sqljEnableClassLoaderSpecificProfiles=false, enableConnectionConcentrator=false, accessToken=****, traceFileCount=2, xmlFormat=-2147483647, enableNamedParameterMarkers=0, timestampFormat=5, maxConnCachedParamBufferSize=1048576, DBMAXPROC=null, OPTCOMPIND=null, profileName=null, INFORMIXSTACKSIZE=null, traceFile=/tmp/jcc-work/out/zos-unicode.trace, serverName=127.0.0.1, currentLocaleLcCtype=null, clientRerouteAlternateServerName=null, clientProgramName=null, ssid=null, enableT2zosLBF=0, useRowsetCursor=true, pdqProperties=null, enableClientAffinitiesList=0, connectionTimeout=0, concurrentAccessResolution=0, monitorServerName=null, currentRefreshAge=-9223372036854775807, clientApplicationInformation=null, globalSessionVariables=null, disableClientInputDataConversion=0, dataSourceName=null, DUMPDIR=null, clientDebugInfo=null, PLOAD_LO_PATH=null, blockingReadConnectionTimeout=0, NOSORTINDEX=null, sendCharInputsUTF8=0, atomicMultiRowInsert=0, kerberosServerPrincipal=null, useClientSideLicenseFirst=0, disableTimezone=0, supportsAsynchronousXARollback=2, clientUser=null, recordTemporalHistory=0, keepAliveTimeOut=15, IFX_UPDDESC=1, jdbcCollection=null, sslKeyStoreType=null, accessTokenType=null, clientCorrelationToken=null, SLABEL=null, DBANSIWARN=false, charOutputSize=0, LIGHT_SCANS=null, sslTrustStorePassword=****, createLicenseCache=false, currentExplainMode=null, clientWorkstation=null, reportLongTypes=0, currentSQLID=null, DUMPSHMEM=null, IFX_DIRECTIVES=null, serverBidiStringType=-1, PSORT_DBTEMP=null, fullyMaterializeInputStreamsOnBatchExecution=0, currentFunctionPath=null, resultSetHoldability=0, updateCountForBatch=0, deferPrepares=true, currentMaintainedTableTypesForOptimization=null, MAXBLKEXT=-1, enableBidiLayoutTransformation=false, supportsRawDateTimeRetrieval=false, DUMPCORE=null, cursorSensitivity=0, enableT2zosLBFSPResultSets=0, enableDualTransportUsingDifferentProcess=0, timestampPrecisionReporting=0, sslVersion=null, sslCipherSuites=null, alternateGroupDatabaseName=null, currentPackagePath=null, affinityFailbackInterval=0, enableMultirowInsertSupport=true, cliSchema=null, keyUsage=0, enableT2zosCallSPBundling=0, DUMPMEM=null, traceFileAppend=false, sslTrustStoreLocation=null, includeModLevelInProductVersion=0, emulateParameterMetaDataForZCalls=0, fetchSize=-1, optimizationProfile=null, defaultIsolationLevel=2, DEBUG=null, securityMechanism=0, IFX_XASTDCOMPLIANCE_XAEND=null, maxTransportObjects=2147483647, timeFormat=1, NODEFDAC=no, user=tstuser, bidiLayoutTransformationFlag=1 }
+[jcc] END TRACE_CONNECTS
+[jcc][am] [time:2026-12-11-16:34:56.571][Thread:main][tracepoint:100]Connection com.ibm.db2.jcc.t4.b@7494e528 start time: 1797006896571
+[jcc][am] [time:2026-12-11-16:34:56.573][Thread:main][tracepoint:101]securityMechanism applied on connection object=3
+[jcc][time: 2026-12-11-16:34:56.588][Thread:main][SystemMonitor:Connection@7494e528:start] 
+[jcc][t4] [time:2026-12-11-16:34:56.620][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (false) returning: 0
+[jcc][t4] [time:2026-12-11-16:34:56.620][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:34:56.620][Thread:main][tracepoint:316]creating a socket to 127.0.0.1 at 50231
+[jcc][t4] [time:2026-12-11-16:34:56.622][Thread:main][tracepoint:100]OpenSocketAction creating socket with tcipTimeout: 0 and so_timeout: 0
+[jcc][t4] [time:2026-12-11-16:34:56.627][Thread:main][tracepoint:320]acrossAlternateGroup_=false
+[jcc][t4][time:2026-12-11-16:34:56.629][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: EXCSAT                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   00DCD041000100D6  10410091115E8482  ...A.....A...^..  ..}....O...j.;db
+[jcc][t4] 0010   F29183836D819797  93898381A3899695  ....m...........  2jcc_application
+[jcc][t4] 0020   4040D1C3C3F0F4F3  F2F0F3F0F0000000  @@..............    JCC04320300...
+[jcc][t4] 0030   0000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0040   0000000000000000  000000000060F0F0  .............`..  .............-00
+[jcc][t4] 0050   F0F1999696A34040  4040404040404040  ......@@@@@@@@@@  01root          
+[jcc][t4] 0060   4040404040404040  4040404040404040  @@@@@@@@@@@@@@@@                  
+[jcc][t4] 0070   8000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0080   0000000000000000  0000F0F1F2F84040  ..............@@  ..........0128  
+[jcc][t4] 0090   4040404040404040  404040000D116DF1  @@@@@@@@@@@...m.             ..._1
+[jcc][t4] 00A0   F2F74BF04BF04BF1  000C115AD1C3C3F0  ..K.K.K....Z....  27.0.0.1...!JCC0
+[jcc][t4] 00B0   F4F3F2F0001C1404  1403000A2407000B  ............$...  4320............
+[jcc][t4] 00C0   1C0804B8240F000C  1440000A14740008  ....$....@...t..  ......... ......
+[jcc][t4] 00D0   000C1147D8C4C2F2  61D1E5D4          ...G....a...      ....QDB2/JVM    
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: ACCSEC                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0026D00100020020  106D000611A20003  .&..... .m......  ..}......_...s..
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040                        @@@@@@                            
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:34:56.630][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:34:56.630][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:34:56.630][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:34:56.631][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: EXCSATRD            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   004DD04300010047  1443000C115EC4E2  .M.C...G.C...^..  .(}..........;DS
+[jcc][t4] 0010   D5F1C4C9E2E3001C  14041403000A2407  ..............$.  N1DIST..........
+[jcc][t4] 0020   000A1C0804B8240F  0008144000091474  ......$....@...t  ........... ....
+[jcc][t4] 0030   000800071147C4C2  F20008116DC4E2D5  .....G......m...  ......DB2..._DSN
+[jcc][t4] 0040   F1000C115AC4E2D5  F1F2F0F1F5        ....Z........     1...!DSN12015   
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: ACCSECRD            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0010D0030002000A  14AC000611A20003  ................  ..}..........s..
+[jcc][t4] 
+[jcc][t4][time:2026-12-11-16:34:56.635][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: SECCHK                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   003BD04100010035  106E000611A20003  .;.A...5.n......  ..}......>...s..
+[jcc][t4] 0010   0016211044534E4C  4F43312020202020  ..!.DSNLOC1       ......+<|.......
+[jcc][t4] 0020   202020202020000B  11A0747374757365        ....tstuse  ................
+[jcc][t4] 0030   72000A11A12A2A2A  2A2A2A            r....******       ....~......     
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: ACCRDB                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   00CDD001000200C7  2001001621104453  ........ ...!.DS  ..}....G........
+[jcc][t4] 0010   4E4C4F4331202020  2020202020202020  NLOC1             +<|.............
+[jcc][t4] 0020   0006210F2407000C  112E4A4343303433  ..!.$.....JCC043  ................
+[jcc][t4] 0030   3230007221046D4A  4343303433323031  20.r!.mJCC043201  ......_.........
+[jcc][t4] 0040   32372E302E302E31  2020202020202020  27.0.0.1          ................
+[jcc][t4] 0050   206462326A63635F  6170706C69636174   db2jcc_applicat  ....|.../..%../.
+[jcc][t4] 0060   696F6E2020747374  7573657220364A43  ion  tstuser 6JC  .?>.............
+[jcc][t4] 0070   4330343332303132  372E302E302E3120  C04320127.0.0.1   ................
+[jcc][t4] 0080   2020202020202020  2020202020202020                    ................
+[jcc][t4] 0090   2020202020202020  2020202020202020                    ................
+[jcc][t4] 00A0   20202020000D002F  51544453514C4153      .../QTDSQLAS  .............<..
+[jcc][t4] 00B0   43001C0035000611  9C04B80006119D04  C...5...........  ................
+[jcc][t4] 00C0   B00006119E04B800  06191304B8        .............     .............   
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:34:56.635][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:34:56.636][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:34:56.636][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:34:56.637][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: SECCHKRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0015D0420001000F  1219000611490000  ...B.........I..  ..}.............
+[jcc][t4] 0010   000511A400                          .....             ...u.           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: ACCRDBRM            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   005DD00200020057  2201000611490000  .].....W"....I..  .)}.............
+[jcc][t4] 0010   000C112EC4E2D5F1  F2F0F1F5000D002F  .............../  ....DSN12015....
+[jcc][t4] 0020   D8E3C4E2D8D3F3F7  F000160035000611  ............5...  QTDSQL370.......
+[jcc][t4] 0030   9C00250006119DFF  FF0006119EFFFF00  ..%.............  ................
+[jcc][t4] 0040   1E2135C7C1F0F0F0  F0F0F14BC1F1F2F3  .!5........K....  ...GA000001.A123
+[jcc][t4] 0050   4BF2F6F1F2F1F1F1  F6F3F4F5F6        K............     .261211163456   
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:34:56.644][Thread:main][tracepoint:202] closing non-pooled Transport:
+[jcc][Connection@7494e528] DB2 LUWID: null.0001
+[jcc] BEGIN TRACE_DIAGNOSTICS
+[jcc][Thread:main][SQLException@f4168b8] java.sql.SQLException
+[jcc][Thread:main][SQLException@f4168b8] SQL state  = 58017
+[jcc][Thread:main][SQLException@f4168b8] Error code = -4499
+[jcc][Thread:main][SQLException@f4168b8] Message    = [jcc][t4][20107][11277][4.32.28] The DDM parameter value is not supported.  DDM parameter code point having unsupported value : 0x2f.
+An input host variable may not be within the range the server supports. ERRORCODE=-4499, SQLSTATE=58017
+[jcc][Thread:main][SQLException@f4168b8] Stack trace follows
+com.ibm.db2.jcc.am.DisconnectNonTransientException: [jcc][t4][20107][11277][4.32.28] The DDM parameter value is not supported.  DDM parameter code point having unsupported value : 0x2f.
+An input host variable may not be within the range the server supports. ERRORCODE=-4499, SQLSTATE=58017
+[jcc] END TRACE_DIAGNOSTICS
