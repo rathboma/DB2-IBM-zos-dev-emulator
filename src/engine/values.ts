@@ -135,6 +135,9 @@ function readStored(t: Db2Type, v: unknown): unknown {
     }
     case SqlType.TIMESTAMP:
       return normalizeTimestamp(String(v), t.scale)
+    case SqlType.BOOLEAN:
+      // A literal such as 'true' is stored as written.
+      return booleanValue(v)
     case SqlType.BINARY:
     case SqlType.VARBINARY:
     case SqlType.ROWID:

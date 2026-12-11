@@ -163,7 +163,7 @@ function timestampType(p: TypeReader, t: Make): Db2Type {
  * Db2 for z/OS turns into VARCHAR), XML and BOOLEAN (IBM i 7.5).
  */
 function otherType(word: string | undefined, p: TypeReader, t: Make, scheme: EncodingScheme) {
-  const largeObject = () => p.optional('LARGE') && p.optional('OBJECT')
+  const largeObject = () => p.optionalPair('LARGE', 'OBJECT')
   switch (word) {
     case 'CHARACTER':
     case 'CHAR':
@@ -240,6 +240,14 @@ class TypeReader {
     if (t?.kind !== 'word') return undefined
     this.pos++
     return t.text
+  }
+
+  /** Two words in a row, or neither is taken. */
+  optionalPair(first: string, second: string): boolean {
+    if (!isWord(this.tokens[this.pos], first) || !isWord(this.tokens[this.pos + 1], second))
+      return false
+    this.pos += 2
+    return true
   }
 
   optional(word: string): boolean {

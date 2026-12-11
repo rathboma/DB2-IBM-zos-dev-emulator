@@ -196,6 +196,7 @@ describe('other types', () => {
     expect(encodeZoned('-12.5', 5, 2).toString('hex')).toBe('f0f1f2f5d0')
     expect(encodeZoned('12.5', 4, 1).toString('hex')).toBe('f0f1f2f5')
     expect(decodeZoned(Buffer.from('f0f1f2f5d0', 'hex'), 2)).toBe('-12.50')
+    expect(decodeZoned(Buffer.from('f1b2', 'hex'), 0)).toBe('-12')
   })
 
   it('sends NUMERIC zoned on IBM i and packed on z/OS', () => {

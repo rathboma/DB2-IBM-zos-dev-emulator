@@ -153,6 +153,7 @@ function readValue(r: Reader, f: Field, fmt: ClientFormat): unknown {
       return text(fmt.ccsids.graphic, r.take(r.u16() * 2))
     case 0xbe:
       return r.u8() !== 0
+    case 0xc6: // XMLSEE: UTF-8 XML in EXTDTA
     case 0xc8:
     case 0xca:
     case 0xcc:
@@ -163,6 +164,7 @@ function readValue(r: Reader, f: Field, fmt: ClientFormat): unknown {
         0xca: fmt.ccsids.sbcs,
         0xcc: fmt.ccsids.graphic,
         0xce: fmt.ccsids.mixed,
+        0xc6: 1208,
       }
       return new LobLater(ccsids[type])
     }

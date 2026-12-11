@@ -110,13 +110,32 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
 function dataReplies(conn: Connection, q: OpenQuery, cmd: Command): ReplyItem[] {
   const rowset = readUnsigned(cmd.params.get(CP.QRYROWSET))
   expireReferences(q)
-  const out = nextBlocks(q, rowContext(conn), rowset).map((o) => object(ddm(o.codePoint, o.data)))
+  let out: ReplyItem[]
+  try {
+    out = nextBlocks(q, rowContext(conn), rowset).map((o) => object(ddm(o.codePoint, o.data)))
+  } catch (err) {
+    // A value that cannot be sent (a CCSID with no characters for it, say)
+    // ends the query with an error, as a failed fetch does on Db2.
+    conn.queries.delete(q.instance)
+    return [
+      reply(rdbReply(CP.ENDQRYRM, Svrcod.ERROR, conn.config.location, conn.ddm)),
+      errorCard(conn, fetchError(err)),
+    ]
+  }
   if (finished(q) && (out.length === 0 || (!q.fixedRow && !hasLobs(q)))) {
     conn.queries.delete(q.instance)
     out.push(reply(rdbReply(CP.ENDQRYRM, Svrcod.WARNING, conn.config.location, conn.ddm)))
     out.push(object(sqlcard(NO_DATA, sqlcaContext(conn))))
   }
   return out
+}
+
+function fetchError(err: unknown): SqlError {
+  if (err instanceof SqlError) return err
+  const message = (err as Error).message
+  // SQLCODE -332: no conversion defined between the CCSIDs.
+  if (/CCSID|encod/i.test(message)) return new SqlError(-332, '57017', [], message)
+  return new SqlError(-901, '58004', [message.slice(0, 70)], message)
 }
 
 /** QRYINSID: an 8-byte query instance id. */

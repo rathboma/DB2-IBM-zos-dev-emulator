@@ -87,7 +87,8 @@ export function decodeZoned(b: Uint8Array, scale: number): string {
     (b.length % 2 === 0 ? '0' : '') + [...b].map((x) => (x & 0x0f).toString()).join('')
   for (let i = 0; i < nibbles.length; i++)
     packed[i >> 1]! |= i % 2 === 0 ? Number(nibbles[i]) << 4 : Number(nibbles[i])
-  packed[packed.length - 1]! |= (b[b.length - 1]! & 0xf0) === 0xd0 ? 0x0d : 0x0c
+  const zone = b[b.length - 1]! & 0xf0
+  packed[packed.length - 1]! |= zone === 0xd0 || zone === 0xb0 ? 0x0d : 0x0c
   return decodePacked(packed, scale)
 }
 
