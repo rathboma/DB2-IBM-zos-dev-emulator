@@ -5,6 +5,8 @@ import { encodeDecfloat } from '../codec/decfloat'
 import { encodeHexFloat, encodePacked } from '../codec/numbers'
 import { SqlType } from '../engine/types'
 import type { WireField } from './columns'
+import { encodeLob, isLob } from './lobs'
+import type { LobSink } from './lobs'
 
 const NGDA = 0x76
 const CPT = 0x7f
@@ -35,7 +37,7 @@ export function queryDescriptor(fields: WireField[]): Buffer {
     if (lid === undefined) {
       lid = FIRST_LID + lids.size
       lids.set(key, lid)
-      const graphic = f.drdaType >= 0x36 && f.drdaType <= 0x3b
+      const graphic = (f.drdaType >= 0x36 && f.drdaType <= 0x3b) || (f.drdaType & ~1) === 0xcc
       out.push(0x07, 0x78, 0x00, 0x05, 0x01, 0x01, f.drdaType)
       out.push(0x0c, 0x70, lid, 0x10, ...u32(f.ccsid), graphic ? 2 : 1, 0x00, 0x7f, 0xff)
     }
@@ -58,6 +60,8 @@ export interface RowContext {
   timeFormat: DateTimeFormat
   /** CCSID for DATE/TIME/TIMESTAMP text (the session's SBCS). */
   sbcs: number
+  /** Where LOB values go; needed only for rows with LOB columns. */
+  lobs?: LobSink
 }
 
 /** One QRYDTA row: null SQLCAGRP, SQLDTAGRP indicator, then each value. */
@@ -74,7 +78,10 @@ export function encodeRow(values: unknown[], fields: WireField[], ctx: RowContex
     } else if (v === null || v === undefined) {
       throw new Error(`null in NOT NULL column ${i + 1}`)
     }
-    parts.push(encodeValue(v, f, ctx))
+    if (isLob(f)) {
+      if (!ctx.lobs) throw new Error('LOB column without a LOB sink')
+      parts.push(encodeLob(v, f, ctx.lobs))
+    } else parts.push(encodeValue(v, f, ctx))
   })
   return Buffer.concat(parts)
 }

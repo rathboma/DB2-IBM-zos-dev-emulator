@@ -20,6 +20,12 @@ export function readObjects(data: Buffer): DdmObject[] {
     const codePoint = data.readUInt16BE(pos + 2)
     if (ll & 0x8000) {
       const extra = (ll & 0x7fff) - 4
+      if (extra === 0) {
+        // X'8004': length not given, the object runs to the end of its DSS
+        // (a streamed EXTDTA whose size the client did not know).
+        out.push({ codePoint, data: data.subarray(pos + 4) })
+        break
+      }
       if (extra < 1 || extra > 8 || pos + 4 + extra > data.length) {
         throw new ProtocolViolation(`bad DDM extended length ${extra}`, pos)
       }

@@ -127,6 +127,7 @@ function readStored(t: Db2Type, v: unknown): unknown {
     case SqlType.BINARY:
     case SqlType.VARBINARY:
     case SqlType.ROWID:
+    case SqlType.BLOB:
       return Buffer.from(v instanceof Uint8Array ? v : Buffer.from(String(v)))
     default:
       if (t.charKind === 'bit')
