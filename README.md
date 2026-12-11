@@ -110,6 +110,8 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
 
 - EBCDIC everywhere: protocol strings, SQL text, error tokens and table data
 - Big-endian numbers and System/370 hex floats for REAL and DOUBLE
+- DECFLOAT(16) and DECFLOAT(34)
+- TIMESTAMP WITH TIME ZONE (its DRDA type code is a guess, see below)
 - Unicode tables (and the Unicode catalog) inside an EBCDIC subsystem
 - z/OS style errors (SQLERRP `DSN...`, no message text)
 - Packages: an unbound package gives SQLCODE -805
@@ -128,7 +130,10 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
   the Unicode column descriptors follow Apache Derby.
 - Logins are plain user ID and password only. No encrypted passwords, TLS or
   Kerberos.
-- No LOBs, XML, DECFLOAT, BOOLEAN or timestamps with time zone
+- No LOBs, XML or BOOLEAN yet
+- DECFLOAT values are kept exact, but SQL compares and sorts them as text
+- No public document gives the DRDA type code z/OS uses for TIMESTAMP WITH
+  TIME ZONE. The emulator sends X'B2', and db2-node reads it.
 - No double-byte or mixed EBCDIC (Japanese, Chinese, Korean code pages)
 - No stored procedures (apart from `WLM_SET_CLIENT_INFO`), scrollable cursors
   or multi-row fetch

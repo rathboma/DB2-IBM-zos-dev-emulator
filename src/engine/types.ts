@@ -41,7 +41,22 @@ export const SqlType = {
   ROWID: 904,
   VARBINARY: 908,
   BINARY: 912,
+  DECFLOAT: 996,
+  TIMESTAMP_TZ: 2448,
 } as const
+
+/** SYSIBM.SYSCOLUMNS.COLTYPE as Db2 for z/OS spells it. */
+export function coltype(t: Db2Type): string {
+  const names: Record<string, string> = {
+    TIMESTAMP: 'TIMESTMP',
+    'TIMESTAMP WITH TIME ZONE': 'TIMESTZ',
+    VARGRAPHIC: 'VARG',
+    VARBINARY: 'VARBIN',
+    DOUBLE: 'FLOAT',
+    REAL: 'FLOAT',
+  }
+  return names[t.name] ?? t.name.slice(0, 8)
+}
 
 /** SQLite storage class for a Db2 type. */
 export function storageClass(t: Db2Type): 'INTEGER' | 'REAL' | 'TEXT' | 'BLOB' {

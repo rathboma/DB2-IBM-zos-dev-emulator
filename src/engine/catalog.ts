@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { SqlType, storageClass } from './types'
+import { coltype, SqlType, storageClass } from './types'
 import type { Db2Type, EncodingScheme } from './types'
 
 export interface ColumnDef {
@@ -161,7 +161,7 @@ export class Catalog {
         def.name,
         def.schema,
         i + 1,
-        c.type.name.slice(0, 8),
+        coltype(c.type),
         c.type.length,
         c.type.scale,
         c.type.nullable ? 'Y' : 'N',

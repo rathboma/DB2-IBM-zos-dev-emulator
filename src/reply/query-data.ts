@@ -1,6 +1,7 @@
 import { formatDate, formatTime, normalizeTimestamp } from '../codec/datetime'
 import type { DateTimeFormat } from '../codec/datetime'
 import { getCodec } from '../codec/ccsid'
+import { encodeDecfloat } from '../codec/decfloat'
 import { encodeHexFloat, encodePacked } from '../codec/numbers'
 import { SqlType } from '../engine/types'
 import type { WireField } from './columns'
@@ -100,6 +101,11 @@ function encodeValue(v: unknown, f: WireField, ctx: RowContext): Buffer {
     }
     case SqlType.DECIMAL:
       return encodePacked(String(v), t.precision, t.scale)
+    case SqlType.DECFLOAT:
+      // IEEE 754-2008 decimal, big-endian whatever TYPDEFNAM says (dsnudk10).
+      return encodeDecfloat(String(v), t.length as 8 | 16)
+    case SqlType.TIMESTAMP_TZ:
+      return fixed(getCodec(ctx.sbcs).encode(String(v)), t.length, 0x40)
     case SqlType.DATE:
       return getCodec(ctx.sbcs).encode(formatDate(String(v), ctx.dateFormat))
     case SqlType.TIME:
