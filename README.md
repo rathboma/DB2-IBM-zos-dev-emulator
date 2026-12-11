@@ -109,11 +109,17 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
 ## What it emulates
 
 - EBCDIC everywhere: protocol strings, SQL text, error tokens and table data
-- Big-endian numbers and System/370 hex floats for REAL and DOUBLE
-- DECFLOAT(16) and DECFLOAT(34)
-- TIMESTAMP WITH TIME ZONE (its DRDA type code is a guess, see below)
-- BLOB, CLOB and DBCLOB: values inside the row, as EXTDTA, or read in chunks
-  through progressive references (GETNXTCHK), and streamed LOB parameters
+- Every Db2 for z/OS data type:
+  - SMALLINT, INTEGER, BIGINT, DECIMAL/NUMERIC, DECFLOAT(16) and DECFLOAT(34)
+  - REAL and DOUBLE as big-endian System/370 hex floats
+  - CHAR, VARCHAR, GRAPHIC, VARGRAPHIC, BINARY, VARBINARY, FOR BIT DATA
+  - BLOB, CLOB and DBCLOB, sent inside the row, as EXTDTA, or in chunks through
+    progressive references (GETNXTCHK), plus streamed LOB parameters
+  - XML, sent as UTF-8
+  - DATE, TIME, TIMESTAMP(0-12) and TIMESTAMP WITH TIME ZONE
+  - ROWID
+- IBM i types with `--profile ibmi`: BOOLEAN, zoned NUMERIC, and NCHAR,
+  NVARCHAR and NCLOB (Unicode graphic)
 - Unicode tables (and the Unicode catalog) inside an EBCDIC subsystem
 - z/OS style errors (SQLERRP `DSN...`, no message text)
 - Packages: an unbound package gives SQLCODE -805
@@ -132,8 +138,8 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
   the Unicode column descriptors follow Apache Derby.
 - Logins are plain user ID and password only. No encrypted passwords, TLS or
   Kerberos.
-- No XML or BOOLEAN yet, and no LOB locators (clients get LOB values, not
-  locators)
+- No LOB locators (clients get LOB values, not locators), no distinct types
+  and no DATALINK. BOOLEAN works in both profiles, though z/OS has no BOOLEAN.
 - DECFLOAT values are kept exact, but SQL compares and sorts them as text
 - No public document gives the DRDA type code z/OS uses for TIMESTAMP WITH
   TIME ZONE. The emulator sends X'B2', and db2-node reads it.

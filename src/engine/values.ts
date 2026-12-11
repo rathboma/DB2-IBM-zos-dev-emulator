@@ -38,6 +38,8 @@ export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
         return formatDecimal(v, t.scale)
       case SqlType.DECFLOAT:
         return canonicalDecfloat(v, t.length as 8 | 16)
+      case SqlType.BOOLEAN:
+        return booleanValue(v)
       case SqlType.SMALLINT:
       case SqlType.INTEGER:
       case SqlType.BIGINT:
@@ -77,6 +79,15 @@ function storedTimestampTz(text: string, scale: number): string {
 function canonicalDecfloat(v: unknown, size: 8 | 16): string {
   const value = typeof v === 'string' ? v : typeof v === 'number' ? v : String(v)
   return decodeDecfloat(encodeDecfloat(value, size), 0, size)
+}
+
+/** BOOLEAN from a parameter: true/false, 1/0, or the strings Db2 casts. */
+function booleanValue(v: unknown): number {
+  if (typeof v === 'number' || typeof v === 'bigint') return Number(v) ? 1 : 0
+  const text = String(v).trim().toUpperCase()
+  if (['TRUE', 'T', 'YES', 'Y', 'ON', '1'].includes(text)) return 1
+  if (['FALSE', 'F', 'NO', 'N', 'OFF', '0'].includes(text)) return 0
+  throw new RangeError(`not a boolean: ${String(v)}`)
 }
 
 function plain(v: unknown): SqliteValue {
@@ -124,6 +135,9 @@ function readStored(t: Db2Type, v: unknown): unknown {
     }
     case SqlType.TIMESTAMP:
       return normalizeTimestamp(String(v), t.scale)
+    case SqlType.BOOLEAN:
+      // A literal such as 'true' is stored as written.
+      return booleanValue(v)
     case SqlType.BINARY:
     case SqlType.VARBINARY:
     case SqlType.ROWID:

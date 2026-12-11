@@ -41,7 +41,9 @@ export const SqlType = {
   ROWID: 904,
   VARBINARY: 908,
   BINARY: 912,
+  XML: 988,
   DECFLOAT: 996,
+  BOOLEAN: 2436,
   TIMESTAMP_TZ: 2448,
 } as const
 
@@ -53,6 +55,7 @@ export function coltype(t: Db2Type): string {
     VARGRAPHIC: 'VARG',
     VARBINARY: 'VARBIN',
     DOUBLE: 'FLOAT',
+    NUMERIC: 'DECIMAL',
     REAL: 'FLOAT',
   }
   return names[t.name] ?? t.name.slice(0, 8)
@@ -64,6 +67,7 @@ export function storageClass(t: Db2Type): 'INTEGER' | 'REAL' | 'TEXT' | 'BLOB' {
     case SqlType.SMALLINT:
     case SqlType.INTEGER:
     case SqlType.BIGINT:
+    case SqlType.BOOLEAN:
       return 'INTEGER'
     case SqlType.FLOAT:
       return 'REAL'

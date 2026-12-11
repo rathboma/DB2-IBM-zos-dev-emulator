@@ -57,7 +57,9 @@ export function describeReply(conn: Connection, p: Prepared, extended: boolean):
     extended,
   }
   const fields = p.columns.map((c) =>
-    wireField(c.type, conn.config.ebcdic, conn.config.unicode, conn.config.ebcdic),
+    wireField(c.type, conn.config.ebcdic, conn.config.unicode, conn.config.ebcdic, {
+      zonedNumeric: conn.config.profile === 'ibmi',
+    }),
   )
   return object(sqldard({ sqlcode: 0, sqlstate: '00000' }, p.columns, fields, ctx))
 }

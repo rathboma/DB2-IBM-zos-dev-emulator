@@ -53,7 +53,9 @@ describe('LOBs', () => {
       'CREATE TABLE L (B BLOB NOT NULL, C CLOB FOR SBCS DATA, D DBCLOB, M CLOB) CCSID UNICODE',
       'SELECT B, C, D, M FROM L',
     )
-    const fields = cols.map((c) => wireField(c.type, ebcdic, unicode, ebcdic, 9))
+    const fields = cols.map((c) =>
+      wireField(c.type, ebcdic, unicode, ebcdic, { lobPlaceholder: 9 }),
+    )
     expect(fields.map((f) => [f.drdaType, f.length, f.ccsid, f.override])).toEqual([
       [0xc8, 0x8009, 0, false],
       [0xcb, 0x8009, 367, true],
@@ -64,7 +66,7 @@ describe('LOBs', () => {
 
   it('sends values inline, as EXTDTA or by reference with DYNDTAFMT', () => {
     const [col] = columns('CREATE TABLE L (B BLOB)', 'SELECT B FROM L')
-    const f = wireField(col!.type, ebcdic, unicode, ebcdic, 9)
+    const f = wireField(col!.type, ebcdic, unicode, ebcdic, { lobPlaceholder: 9 })
     const s = sink(true)
     expect(encodeLob(Buffer.from('abc'), f, s).toString('hex')).toBe(
       '01' + '0000000000000003' + '616263',
@@ -92,7 +94,9 @@ describe('LOBs', () => {
       'CREATE TABLE L (ID INT NOT NULL, B BLOB NOT NULL)',
       'SELECT ID, B FROM L',
     )
-    const fields = [id!, lob!].map((c) => wireField(c.type, ebcdic, unicode, ebcdic, 9))
+    const fields = [id!, lob!].map((c) =>
+      wireField(c.type, ebcdic, unicode, ebcdic, { lobPlaceholder: 9 }),
+    )
     const q: OpenQuery = {
       instance: 1n,
       section: 'x',

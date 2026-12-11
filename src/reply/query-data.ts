@@ -2,7 +2,7 @@ import { formatDate, formatTime, normalizeTimestamp } from '../codec/datetime'
 import type { DateTimeFormat } from '../codec/datetime'
 import { getCodec } from '../codec/ccsid'
 import { encodeDecfloat } from '../codec/decfloat'
-import { encodeHexFloat, encodePacked } from '../codec/numbers'
+import { encodeHexFloat, encodePacked, encodeZoned } from '../codec/numbers'
 import { SqlType } from '../engine/types'
 import type { WireField } from './columns'
 import { encodeLob, isLob } from './lobs'
@@ -107,7 +107,10 @@ function encodeValue(v: unknown, f: WireField, ctx: RowContext): Buffer {
       return b
     }
     case SqlType.DECIMAL:
+      if ((f.drdaType & ~1) === 0x10) return encodeZoned(String(v), t.precision, t.scale)
       return encodePacked(String(v), t.precision, t.scale)
+    case SqlType.BOOLEAN:
+      return Buffer.of(Number(v) ? 1 : 0)
     case SqlType.DECFLOAT:
       // IEEE 754-2008 decimal, big-endian whatever TYPDEFNAM says (dsnudk10).
       return encodeDecfloat(String(v), t.length as 8 | 16)
