@@ -12,7 +12,7 @@ This emulator answers on the wire the way z/OS does, so you can test your
 client on your laptop or in CI. It's written in TypeScript, has no native
 dependencies, and stores data in Node's built-in SQLite.
 
-We built it to test [db2-node](https://github.com/rathboma/db2-node), a pure
+We built it to test [db2-js](https://github.com/rathboma/db2-node), a pure
 TypeScript Db2 driver we're making for [Beekeeper Studio](https://www.beekeeperstudio.io).
 
 ## Who it's for
@@ -82,13 +82,13 @@ several with different settings.
 
 ## Connecting with drivers
 
-### db2-node
+### db2-js
 
-[db2-node](https://github.com/rathboma/db2-node) connects with no licence
+[db2-js](https://github.com/rathboma/db2-node) connects with no licence
 and no native code. We run this against the Docker image:
 
 ```ts
-import { connect } from 'db2-node'
+import { connect } from 'db2-js'
 
 const conn = await connect({
   host: '127.0.0.1',
@@ -207,7 +207,7 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
   and no DATALINK. BOOLEAN works in both profiles, though z/OS has no BOOLEAN.
 - DECFLOAT values are kept exact, but SQL compares and sorts them as text
 - No public document gives the DRDA type code z/OS uses for TIMESTAMP WITH
-  TIME ZONE. The emulator sends X'B2', and db2-node reads it.
+  TIME ZONE. The emulator sends X'B2', and db2-js reads it.
 - No double-byte or mixed EBCDIC (Japanese, Chinese, Korean code pages)
 - No stored procedures (apart from `WLM_SET_CLIENT_INFO`), scrollable cursors
   or multi-row fetch
@@ -218,11 +218,11 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
 IBM's JDBC and CLI drivers check for a Db2 Connect licence when they connect
 to z/OS or IBM i. The emulator answers like a server without one, so those
 drivers stop with SQL1598N unless you have a client licence. We won't fake
-the licence. Drivers that don't do this check, like db2-node, work fine.
+the licence. Drivers that don't do this check, like db2-js, work fine.
 
-## How db2-node uses it
+## How db2-js uses it
 
-[db2-node](https://github.com/rathboma/db2-node) runs its test suite against
+[db2-js](https://github.com/rathboma/db2-node) runs its test suite against
 this emulator on every pull request, alongside a real Db2 for Linux.
 
 ## Contributing

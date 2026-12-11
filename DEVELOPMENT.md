@@ -42,12 +42,12 @@ Files stay under 300 lines where possible, and never over 500 (ESLint checks).
 Anything that's a guess rather than observed is marked as one, there and in
 the code.
 
-## db2-node
+## db2-js
 
-[db2-node](https://github.com/rathboma/db2-node) installs the emulator as a
+[db2-js](https://github.com/rathboma/db2-node) installs the emulator as a
 dev dependency, pinned to a commit. Its `pnpm test:emulator` suite starts
 emulators in-process and runs the driver against them in CI. When the
-emulator changes, bump that commit in db2-node's `package.json`.
+emulator changes, bump that commit in db2-js's `package.json`.
 
 ## Publishing the Docker image
 
