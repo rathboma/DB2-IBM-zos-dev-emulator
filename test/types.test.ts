@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { decodeDecfloat, encodeDecfloat } from '../src/codec/decfloat'
 import { normalizeTimestampTz } from '../src/codec/datetime'
+import { decodeZoned, encodeZoned } from '../src/codec/numbers'
 import { Database } from '../src/engine/database'
 import { EngineSession } from '../src/engine/special'
 import { DRDA_TIMESTAMP_TZ, wireField } from '../src/reply/columns'
@@ -178,5 +179,53 @@ describe('data types', () => {
       expect(row.subarray(2, 6).toString('hex')).toBe('f2f0f2f4')
       expect(row.subarray(21).toString('hex')).toBe('60f0f87af0f0') // "-08:00"
     })
+  })
+})
+
+describe('other types', () => {
+  const session = new EngineSession(1, 'IBMUSER', 'DSNLOC1')
+  const cols = (ddl: string, select: string) => {
+    const db = new Database()
+    db.prepare(ddl, session).run(session, [])
+    const c = db.prepare(select, session).columns
+    db.close()
+    return c
+  }
+
+  it('encodes and decodes zoned decimal with F and D zones', () => {
+    expect(encodeZoned('-12.5', 5, 2).toString('hex')).toBe('f0f1f2f5d0')
+    expect(encodeZoned('12.5', 4, 1).toString('hex')).toBe('f0f1f2f5')
+    expect(decodeZoned(Buffer.from('f0f1f2f5d0', 'hex'), 2)).toBe('-12.50')
+  })
+
+  it('sends NUMERIC zoned on IBM i and packed on z/OS', () => {
+    const [n] = cols('CREATE TABLE Z (N NUMERIC(5,2) NOT NULL)', 'SELECT N FROM Z')
+    const zos = wireField(n!.type, ebcdic, unicode, ebcdic)
+    const ibmi = wireField(n!.type, ebcdic, unicode, ebcdic, { zonedNumeric: true })
+    expect([zos.drdaType, zos.sqlType]).toEqual([0x0e, undefined])
+    expect([ibmi.drdaType, ibmi.length, ibmi.sqlType]).toEqual([0x10, 0x0502, 488])
+    expect(encodeRow(['-1.5'], [ibmi], ctx).subarray(2).toString('hex')).toBe('f0f0f1f5d0')
+  })
+
+  it('describes BOOLEAN, XML and the national and long type names', () => {
+    const c = cols(
+      'CREATE TABLE O (B BOOLEAN, X XML, N NCHAR(2), V NATIONAL CHARACTER VARYING(5), ' +
+        'L NCLOB(1K), LV LONG VARCHAR, C CHAR LARGE OBJECT(2K))',
+      'SELECT * FROM O',
+    )
+    expect(c.map((x) => [x.type.name, x.type.sqlType, x.type.scheme])).toEqual([
+      ['BOOLEAN', 2436, 'EBCDIC'],
+      ['XML', 988, 'UNICODE'],
+      ['GRAPHIC', 468, 'UNICODE'],
+      ['VARGRAPHIC', 464, 'UNICODE'],
+      ['DBCLOB', 412, 'UNICODE'],
+      ['VARCHAR', 448, 'EBCDIC'],
+      ['CLOB', 408, 'EBCDIC'],
+    ])
+    const [b, x] = c.map((col) =>
+      wireField(col.type, ebcdic, unicode, ebcdic, { lobPlaceholder: 9 }),
+    )
+    expect([b!.drdaType, b!.length]).toEqual([0xbf, 1])
+    expect([x!.drdaType, x!.length, x!.ccsid, x!.override]).toEqual([0xc7, 0x8009, 1208, true])
   })
 })

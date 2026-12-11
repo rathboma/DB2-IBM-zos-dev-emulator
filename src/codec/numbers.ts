@@ -67,6 +67,30 @@ export function encodePacked(text: string, precision: number, scale: number): Bu
   return out
 }
 
+/**
+ * Zoned decimal (IBM i NUMERIC): one EBCDIC digit per byte, zone X'F', the
+ * last byte's zone the sign (X'F' positive, X'D' negative).
+ */
+export function encodeZoned(text: string, precision: number, scale: number): Buffer {
+  const packed = encodePacked(text, precision, scale)
+  const negative = (packed[packed.length - 1]! & 0x0f) === 0x0d
+  const nibbles = packed.toString('hex').slice(precision % 2 === 0 ? 1 : 0, -1)
+  const out = Buffer.from([...nibbles].map((d) => 0xf0 | Number(d)))
+  if (negative) out[out.length - 1] = 0xd0 | (out[out.length - 1]! & 0x0f)
+  return out
+}
+
+/** Decimal string from zoned decimal bytes. */
+export function decodeZoned(b: Uint8Array, scale: number): string {
+  const packed = Buffer.alloc(Math.floor(b.length / 2) + 1)
+  const nibbles =
+    (b.length % 2 === 0 ? '0' : '') + [...b].map((x) => (x & 0x0f).toString()).join('')
+  for (let i = 0; i < nibbles.length; i++)
+    packed[i >> 1]! |= i % 2 === 0 ? Number(nibbles[i]) << 4 : Number(nibbles[i])
+  packed[packed.length - 1]! |= (b[b.length - 1]! & 0xf0) === 0xd0 ? 0x0d : 0x0c
+  return decodePacked(packed, scale)
+}
+
 /** Decimal string from packed decimal bytes. */
 export function decodePacked(b: Uint8Array, scale: number): string {
   let digits = ''

@@ -1,5 +1,5 @@
 import { decodeDecfloat } from '../codec/decfloat'
-import { decodeHexFloat, decodePacked } from '../codec/numbers'
+import { decodeHexFloat, decodePacked, decodeZoned } from '../codec/numbers'
 import { DRDA_TIMESTAMP_TZ } from '../reply/columns'
 import { getCodec } from '../codec/ccsid'
 import type { CcsidSet } from '../config'
@@ -118,6 +118,8 @@ function readValue(r: Reader, f: Field, fmt: ClientFormat): unknown {
       if (f.length === 4) return le ? b.readFloatLE() : b.readFloatBE()
       return le ? b.readDoubleLE() : b.readDoubleBE()
     }
+    case 0x10:
+      return decodeZoned(r.take(f.length >> 8), f.length & 0xff)
     case 0xba:
       return decodeDecfloat(r.take(f.length), 0, f.length)
     case 0x0e:

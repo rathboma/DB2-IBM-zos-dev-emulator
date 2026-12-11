@@ -31,7 +31,8 @@ const STATUS_REFERENCE = 0x03
 export const isLob = (f: WireField) =>
   f.type.sqlType === SqlType.BLOB ||
   f.type.sqlType === SqlType.CLOB ||
-  f.type.sqlType === SqlType.DBCLOB
+  f.type.sqlType === SqlType.DBCLOB ||
+  f.type.sqlType === SqlType.XML
 
 /** A LOB value's bytes on the wire: BLOB as is, CLOB and DBCLOB in the field's CCSID. */
 export function lobBytes(v: unknown, f: WireField): Buffer {

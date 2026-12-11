@@ -65,7 +65,10 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
       instance: conn.nextQueryId++,
       section: sectionKey(ref),
       fields: p.columns.map((c) =>
-        wireField(c.type, cfg.ebcdic, cfg.unicode, cfg.ebcdic, lobFormat.dynamic ? 9 : 8),
+        wireField(c.type, cfg.ebcdic, cfg.unicode, cfg.ebcdic, {
+          lobPlaceholder: lobFormat.dynamic ? 9 : 8,
+          zonedNumeric: cfg.profile === 'ibmi',
+        }),
       ),
       rows,
       next: 0,

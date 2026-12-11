@@ -21,7 +21,19 @@ export interface WireField {
   /** The CCSID differs from the session default for its kind: needs MDD + SDA. */
   override: boolean
   type: Db2Type
+  /** SQLTYPE for SQLDARD when it is not the column type's (zoned NUMERIC on IBM i). */
+  sqlType?: number
 }
+
+export interface FieldOptions {
+  /** Bytes of a LOB's placeholder in the row: 8 (its length), or 9 with DYNDTAFMT (a status first). */
+  lobPlaceholder?: 8 | 9
+  /** NUMERIC columns are zoned decimal, as on Db2 for IBM i. */
+  zonedNumeric?: boolean
+}
+
+/** SQLTYPE of zoned decimal (NUMERIC on IBM i). */
+export const SQLTYPE_ZONED = 488
 
 /** The session's default CCSIDs (ACCRDBRM TYPDEFOVR). */
 export type SessionCcsids = CcsidSet
@@ -36,9 +48,9 @@ export function wireField(
   ebcdic: CcsidSet,
   unicode: CcsidSet,
   session: SessionCcsids,
-  /** Bytes of a LOB's placeholder in the row: 8 (its length), or 9 with DYNDTAFMT (a status first). */
-  lobPlaceholder: 8 | 9 = 8,
+  options: FieldOptions = {},
 ): WireField {
+  const lobPlaceholder = options.lobPlaceholder ?? 8
   const n = t.nullable ? 1 : 0
   const field = (drda: number, length: number, ccsid = 0, override = false): WireField => ({
     drdaType: drda + n,
@@ -58,7 +70,14 @@ export function wireField(
     case SqlType.FLOAT:
       return t.length === 4 ? field(0x0c, 4) : field(0x0a, 8)
     case SqlType.DECIMAL:
+      if (options.zonedNumeric && t.name === 'NUMERIC')
+        return { ...field(0x10, (t.precision << 8) | t.scale), sqlType: SQLTYPE_ZONED }
       return field(0x0e, (t.precision << 8) | t.scale)
+    case SqlType.BOOLEAN:
+      return field(0xbe, 1)
+    case SqlType.XML:
+      // XMLSEE: XML in UTF-8, the only form Db2 for z/OS sends (dsnudk10).
+      return field(0xc6, 0x8000 | lobPlaceholder, 1208, session.mixed !== 1208)
     case SqlType.DATE:
       return field(0x20, 10, session.sbcs)
     case SqlType.TIME:

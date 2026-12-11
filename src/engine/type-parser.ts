@@ -45,7 +45,11 @@ export function parseType(
     case 'NUMERIC': {
       const [precision = 5, scale = 0] = p.args()
       if (precision < 1 || precision > 31 || scale > precision) throw invalid(word)
-      type = t('DECIMAL', SqlType.DECIMAL, precision, { precision, scale })
+      // NUMERIC is packed on z/OS and zoned on IBM i: the wire layer decides.
+      type = t(word === 'NUMERIC' ? 'NUMERIC' : 'DECIMAL', SqlType.DECIMAL, precision, {
+        precision,
+        scale,
+      })
       break
     }
     case 'REAL':
@@ -67,7 +71,9 @@ export function parseType(
     case 'VARGRAPHIC':
     case 'BINARY':
     case 'VARBINARY':
-      type = stringType(word, p, t, scheme)
+      type = isWord(tokens[p.pos], 'LARGE')
+        ? otherType(word, p, t, scheme)
+        : stringType(word, p, t, scheme)
       break
     case 'DATE':
       type = t('DATE', SqlType.DATE, 10)
@@ -93,7 +99,7 @@ export function parseType(
       type = lobType(word, p, t, scheme)
       break
     default:
-      throw unsupported(word ?? 'end of statement')
+      type = otherType(word, p, t, scheme)
   }
   return { type, next: p.pos }
 }
@@ -149,6 +155,53 @@ function timestampType(p: TypeReader, t: Make): Db2Type {
   }
   if (p.optional('WITHOUT') && !(p.optional('TIME') && p.optional('ZONE'))) throw invalid('WITHOUT')
   return t('TIMESTAMP', SqlType.TIMESTAMP, timestampLength(scale), { scale })
+}
+
+/**
+ * Less common spellings and types: the SQL standard's long names, the
+ * IBM i national character types (Unicode GRAPHIC), LONG VARCHAR (which
+ * Db2 for z/OS turns into VARCHAR), XML and BOOLEAN (IBM i 7.5).
+ */
+function otherType(word: string | undefined, p: TypeReader, t: Make, scheme: EncodingScheme) {
+  const largeObject = () => p.optional('LARGE') && p.optional('OBJECT')
+  switch (word) {
+    case 'CHARACTER':
+    case 'CHAR':
+      if (largeObject()) return lobType('CLOB', p, t, scheme)
+      break
+    case 'BINARY':
+      if (largeObject()) return lobType('BLOB', p, t, scheme)
+      break
+    case 'NCHAR':
+    case 'NVARCHAR':
+    case 'NATIONAL': {
+      let varying = word === 'NVARCHAR'
+      if (word === 'NATIONAL' && !p.optional('CHARACTER') && !p.optional('CHAR')) break
+      varying ||= p.optional('VARYING')
+      const unicode = { scheme: 'UNICODE' as const }
+      if (largeObject()) return { ...lobType('DBCLOB', p, t, scheme), ...unicode }
+      const type = stringType(varying ? 'VARGRAPHIC' : 'GRAPHIC', p, t, scheme)
+      return { ...type, ...unicode }
+    }
+    case 'NCLOB':
+      return { ...lobType('DBCLOB', p, t, scheme), scheme: 'UNICODE' as const }
+    case 'LONG':
+      if (p.optional('VARCHAR')) {
+        const kind = p.subtype(scheme)
+        return t('VARCHAR', SqlType.VARCHAR, 32704, { charKind: kind })
+      }
+      if (p.optional('VARGRAPHIC')) {
+        p.ccsidClause()
+        return t('VARGRAPHIC', SqlType.VARGRAPHIC, 16352, { charKind: 'graphic' })
+      }
+      break
+    case 'XML':
+      // Always UTF-8 on the wire (XMLSEE with CCSIDXML 1208, dsnudk10).
+      return { ...t('XML', SqlType.XML, 0, { charKind: 'mixed' }), scheme: 'UNICODE' as const }
+    case 'BOOLEAN':
+      return t('BOOLEAN', SqlType.BOOLEAN, 1)
+  }
+  throw unsupported(word ?? 'end of statement')
 }
 
 /** Largest LOB: 2 GB - 1 bytes (characters for DBCLOB: 1 G - 1). */

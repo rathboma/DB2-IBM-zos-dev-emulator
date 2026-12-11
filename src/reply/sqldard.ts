@@ -65,7 +65,7 @@ function column(c: ResultColumn, f: WireField, ctx: SqldardContext): Buffer {
   head.writeInt16BE(t.precision, 0)
   head.writeInt16BE(t.scale, 2)
   head.writeBigInt64BE(BigInt(t.sqlType === 484 ? t.precision : t.length), 4)
-  head.writeInt16BE(t.sqlType + (t.nullable ? 1 : 0), 12)
+  head.writeInt16BE((f.sqlType ?? t.sqlType) + (t.nullable ? 1 : 0), 12)
   head.writeUInt16BE(f.ccsid, 14)
   const parts: Buffer[] = [head]
   if (ctx.sqlam >= 10) parts.push(Buffer.alloc(8))
