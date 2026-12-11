@@ -143,40 +143,13 @@ the licence. Drivers that don't do this check, like db2-node, work fine.
 
 ## How db2-node uses it
 
-db2-node installs the emulator as a dev dependency, pinned to a commit. Its
-`pnpm test:emulator` suite starts emulators in-process and runs the driver
-against them on every pull request. When the emulator changes, bump the
-commit in db2-node's `package.json`.
+[db2-node](https://github.com/rathboma/db2-node) runs its test suite against
+this emulator on every pull request, alongside a real Db2 for Linux.
 
-## Research notes
+## Contributing
 
-The [research/](research/) folder explains where each behaviour comes from:
-
-- `official-docs.md`: IBM documentation and the Open Group DRDA specs
-- `jdbc-jcc.md`, `odbc-cli.md`: what IBM's JDBC and CLI drivers send and
-  expect, from running them against a fake server (no decompiling)
-- `traces/`: the raw traces, and `tools/`: the scripts that made them
-
-## Development
-
-```sh
-pnpm test
-pnpm lint
-pnpm typecheck
-docker build -t db2-zos-emulator .
-```
-
-Source files stay under 300 lines where possible, and never over 500.
-
-### Publishing the Docker image
-
-GitHub Actions builds the image on every pull request. On `main` and on `v*`
-tags it pushes to Docker Hub. It needs two repository secrets:
-`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with
-read and write access). Until they're set, it builds without pushing. Set the
-`DOCKERHUB_IMAGE` variable to publish under a different name.
-
-To release, push a tag like `v0.2.0`.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for how the code is laid out, how to run
+the tests and how images get published.
 
 ## License
 
