@@ -14,30 +14,105 @@ It exists to test Db2 clients, first of all
 [db2-node](https://github.com/rathboma/db2-node), without a mainframe. It is
 not a database to keep data in.
 
-## Use
+## Who it is for
 
-Node 22.13 or later.
+- People writing or testing a Db2 client (a driver, an ORM dialect, a SQL
+  tool) who need to see z/OS or IBM i behaviour without a mainframe account.
+- CI pipelines: it starts in milliseconds, in-process or as a small Docker
+  image, with no licence and no multi-gigabyte Db2 container.
+- Anyone reading the DRDA protocol: the research notes record what IBM's own
+  drivers send and expect, with traces.
+
+It is not for running applications against, and it is not a Db2 SQL engine:
+SQL runs on SQLite after a light rewrite, so query semantics are SQLite's.
+
+## Quick start
+
+### Docker
+
+```sh
+docker run --rm -p 50446:50446 rathboma/db2-zos-emulator
+```
+
+Then connect to `127.0.0.1:50446`, location (database) `DSNLOC1`, any user
+id and password:
+
+```text
+HOSTNAME=127.0.0.1;PORT=50446;DATABASE=DSNLOC1;UID=IBMUSER;PWD=SYS1
+```
+
+Pass flags after the image name, or set `DB2EMU_*` variables:
+
+```sh
+docker run --rm -p 50446:50446 rathboma/db2-zos-emulator --profile ibmi --date-format USA
+docker run --rm -p 50446:50446 -e DB2EMU_SQLAM=9 -e DB2EMU_USERS=IBMUSER:SYS1 rathboma/db2-zos-emulator
+```
+
+Tags: `latest` follows `main`, `0.1.0`-style tags follow releases, and
+`sha-abc1234` pins one commit. Images are built for `linux/amd64` and
+`linux/arm64`. Data lives in memory and is gone when the container stops.
+
+### From source
+
+Node 22.13 or later (the engine uses the built-in `node:sqlite`).
 
 ```sh
 pnpm install
 pnpm build
-node dist/cli.js --port 50446          # or: --profile ibmi, --date-format USA, --sqlam 9, --verbose
+node dist/cli.js                     # listens on 127.0.0.1:50446
+node dist/cli.js --help              # every flag and its DB2EMU_* variable
 ```
 
-Connect with location `DSNLOC1`, any user id and password:
-`HOSTNAME=127.0.0.1;PORT=50446;DATABASE=DSNLOC1;UID=IBMUSER;PWD=SYS1`.
+### In-process, from tests
 
-In tests, start it in-process:
+The package is not on npm yet; install it from GitHub, pinned to a commit:
+
+```sh
+pnpm add -D github:rathboma/DB2-IBM-zos-dev-emulator#<commit>
+```
 
 ```ts
 import { startEmulator } from 'db2-zos-emulator'
 
 const emulator = await startEmulator({ dateFormat: 'USA', sqlam: 9 })
-const url = emulator.connectionString() // HOSTNAME=127.0.0.1;PORT=...;DATABASE=DSNLOC1;...
+emulator.port // a free port, picked when port is left out
+emulator.connectionString() // HOSTNAME=127.0.0.1;PORT=...;DATABASE=DSNLOC1;...
+emulator.database // the shared SQL engine, for seeding data
 await emulator.close()
 ```
 
-Options (`EmulatorOptions` in `src/config.ts`):
+Each `startEmulator` call is its own server with its own in-memory database,
+so test files can run emulators with different settings side by side.
+
+## Configuration
+
+### Command line and Docker
+
+| Flag                | Variable                 | Default            | What it changes                                    |
+| ------------------- | ------------------------ | ------------------ | -------------------------------------------------- |
+| `--host`            | `DB2EMU_HOST`            | `127.0.0.1`        | Interface to listen on (`0.0.0.0` in Docker)       |
+| `--port`            | `DB2EMU_PORT`            | `50446`            | TCP port (real subsystems usually use 446)         |
+| `--profile`         | `DB2EMU_PROFILE`         | `zos`              | `ibmi` answers as Db2 for IBM i                    |
+| `--location`        | `DB2EMU_LOCATION`        | `DSNLOC1`          | Location name; `EMULATOR` for the `ibmi` profile   |
+| `--product-id`      | `DB2EMU_PRODUCT_ID`      | `DSN13015`         | PRDID, e.g. `DSN12015` for Db2 12                  |
+| `--sqlam`           | `DB2EMU_SQLAM`           | `10`               | Highest SQLAM level granted                        |
+| `--date-format`     | `DB2EMU_DATE_FORMAT`     | `ISO`              | `USA`, `EUR` or `JIS`                              |
+| `--time-format`     | `DB2EMU_TIME_FORMAT`     | `ISO`              | `USA`, `EUR` or `JIS`                              |
+| `--users`           | `DB2EMU_USERS`           | any user, any pass | `USER:password,OTHER:secret`; others get SQL30082N |
+| `--packages`        | `DB2EMU_PACKAGES`        | NULLID packages    | Bound packages, `COLL.PKG` globs, comma separated  |
+| `--unicode-manager` | `DB2EMU_UNICODE_MANAGER` | off                | Grant UNICODEMGR 1208                              |
+| `--current-data`    | `DB2EMU_CURRENT_DATA`    | off                | CURRENTDATA(YES)                                   |
+| `--keep-dynamic`    | `DB2EMU_KEEP_DYNAMIC`    | off                | KEEPDYNAMIC(YES)                                   |
+| `--verbose`         | `DB2EMU_VERBOSE`         | off                | Log one line per request and reply                 |
+
+A flag wins over its variable. Boolean variables take `1`, `true`, `yes` or
+`on`.
+
+### `startEmulator` options
+
+`EmulatorOptions` in `src/config.ts` has everything above and a few settings
+the command line does not expose. In-process, `port` defaults to `0` (a free
+port), and `log` takes a function instead of `--verbose`.
 
 | Option                     | Default                                            | What it changes                                                               |
 | -------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -121,6 +196,37 @@ activation. Non-IBM clients such as db2-node do no licence check.
 - A single shared database with one writer at a time; DDL is not undone by
   rollback beyond what SQLite undoes.
 
+## How db2-node uses it
+
+[db2-node](https://github.com/rathboma/db2-node), a Db2 driver in pure
+TypeScript, is the first client tested against the emulator. It installs the
+emulator as a dev dependency pinned to a commit of this repository, and its
+`pnpm test:emulator` suite (`test/emulator/` there) starts one emulator per
+`describe` block with `startEmulator`, then connects through the driver's
+public API. That suite runs in db2-node's CI on every pull request, next to the
+integration tests against a real Db2 for Linux container. It covers the z/OS
+handshake, -805 on unbound packages, hex floats, EBCDIC and Unicode columns,
+USA/EUR/JIS dates, the SQLAM 9 SQLDARD, -911 and re-preparing statements after
+COMMIT.
+
+When the emulator changes, bump the pinned commit in db2-node's
+`package.json`.
+
+## Research notes
+
+[`research/`](research/) records where each behaviour comes from:
+
+- `official-docs.md`: IBM Db2 for z/OS and IBM i documentation and the Open
+  Group DRDA, DDM and FD:OCA specifications, with links.
+- `jdbc-jcc.md` and `odbc-cli.md`: black-box runs of IBM's JDBC (JCC 4.32 and
+  4.38) and CLI (clidriver 12.1) drivers against a fake server. Nothing was
+  decompiled.
+- `traces/`: the request and reply dumps those notes quote.
+- `tools/`: the fake servers, proxies and probe programs used to make them.
+
+Behaviour that is a guess rather than observed is marked as such, both there
+and in the code.
+
 ## Plan
 
 1. Done: wire layer, handshake, SQL engine, packages, cursors, the z/OS data
@@ -149,10 +255,27 @@ Files stay under 300 lines where possible and never over 500 (ESLint).
 ## Development
 
 ```sh
-pnpm test        # unit and wire tests
+pnpm test        # unit, wire and command-line tests
 pnpm lint
 pnpm typecheck
+docker build -t db2-zos-emulator .
 ```
+
+### Docker image
+
+`.github/workflows/docker.yml` builds the image on every pull request and
+starts it once as a smoke test. On `main` and on `v*` tags it builds for
+`linux/amd64` and `linux/arm64` and pushes to Docker Hub. It needs these
+repository settings:
+
+- Secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access
+  token with read and write scope). Without them the image is built but not
+  pushed.
+- Optionally the variable `DOCKERHUB_IMAGE` to publish under another name than
+  `rathboma/db2-zos-emulator`.
+
+To release, tag a commit `v0.2.0` (matching `package.json`) and push the tag:
+the image gets `0.2.0` and `0.2` tags.
 
 ## Licence
 
