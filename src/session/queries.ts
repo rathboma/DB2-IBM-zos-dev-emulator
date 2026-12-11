@@ -11,6 +11,8 @@ export interface LobReference {
   nullable: boolean
   /** Bytes already sent. */
   pos: number
+  /** Index of the row that holds the reference. */
+  row: number
 }
 
 /** An open cursor. */
@@ -58,7 +60,8 @@ function sinkFor(q: OpenQuery, externals: Buffer[]): LobSink {
     reference: (data, nullable) => {
       const id = Buffer.alloc(8)
       id.writeBigUInt64BE(q.nextReference++)
-      q.references.set(id.toString('hex'), { data, nullable, pos: 0 })
+      // encodeRow runs after q.next++, so the row being encoded is q.next - 1.
+      q.references.set(id.toString('hex'), { data, nullable, pos: 0, row: q.next - 1 })
       return id
     },
   }
@@ -105,6 +108,16 @@ export function nextBlocks(q: OpenQuery, ctx: RowContext, rowset?: number): Quer
     if (q.carry.length === 0 && q.extdta.length > 0) extdta(q.extdta.splice(0))
   }
   return out
+}
+
+/**
+ * Drop the references of rows the client had whole before this request: a
+ * reference lives until the next CNTQRY. A row whose end is still waiting
+ * (split across blocks) keeps its references.
+ */
+export function expireReferences(q: OpenQuery) {
+  const firstUnsent = q.carry.length > 0 || q.extdta.length > 0 ? q.next - 1 : q.next
+  for (const [id, ref] of q.references) if (ref.row < firstUnsent) q.references.delete(id)
 }
 
 export const finished = (q: OpenQuery) =>

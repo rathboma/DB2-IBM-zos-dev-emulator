@@ -12,7 +12,7 @@ import { object, reply } from './command'
 import type { Command, ReplyItem } from './command'
 import type { Connection } from './connection'
 import { sectionKey } from './packages'
-import { blockSizeOf, finished, hasLobs, nextBlocks } from './queries'
+import { blockSizeOf, expireReferences, finished, hasLobs, nextBlocks } from './queries'
 import type { OpenQuery } from './queries'
 import { errorCard, parameterSets, preparedIn, section, sqlcaContext } from './sql-support'
 
@@ -106,7 +106,7 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
  */
 function dataReplies(conn: Connection, q: OpenQuery, cmd: Command): ReplyItem[] {
   const rowset = readUnsigned(cmd.params.get(CP.QRYROWSET))
-  q.references.clear()
+  expireReferences(q)
   const out = nextBlocks(q, rowContext(conn), rowset).map((o) => object(ddm(o.codePoint, o.data)))
   if (finished(q) && (out.length === 0 || (!q.fixedRow && !hasLobs(q)))) {
     conn.queries.delete(q.instance)
