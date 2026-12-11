@@ -14,12 +14,19 @@ if (parsed.help) {
   process.exit(0)
 }
 
-const emulator = await startEmulator({
-  ...parsed.options,
-  log: parsed.verbose ? (line) => console.log(line) : undefined,
-})
+let emulator
+try {
+  emulator = await startEmulator({
+    ...parsed.options,
+    log: parsed.verbose ? (line) => console.log(line) : undefined,
+  })
+} catch (e) {
+  console.error(`Cannot start the emulator: ${(e as Error).message}`)
+  process.exit(1)
+}
+const product = emulator.config.profile === 'ibmi' ? 'Db2 for IBM i' : 'Db2 for z/OS'
 console.log(
-  `Db2 for z/OS emulator (${emulator.config.productId}) listening on ${emulator.host}:${emulator.port}`,
+  `${product} emulator (${emulator.config.productId}) listening on ${emulator.host}:${emulator.port}`,
 )
 // A wildcard address is not one a client can connect to; show loopback instead.
 const example = emulator

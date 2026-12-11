@@ -64,9 +64,19 @@ describe('command-line options', () => {
   it('rejects bad values', () => {
     expect(() => parseCliOptions(['--profile', 'luw'], {})).toThrow(/zos, ibmi/)
     expect(() => parseCliOptions(['--port', 'x'], {})).toThrow(/whole number/)
+    expect(() => parseCliOptions(['--port', '70000'], {})).toThrow(/0 to 65535/)
+    expect(() => parseCliOptions(['--sqlam', '6'], {})).toThrow(/7 to 10/)
     expect(() => parseCliOptions([], { DB2EMU_DATE_FORMAT: 'LOCAL' })).toThrow(/date-format/)
     expect(() => parseCliOptions(['--nope'], {})).toThrow()
     expect(() => parseUsers('nopassword')).toThrow(/USER:password/)
+  })
+
+  it('turns a boolean variable off with --no-<flag>, and ignores DB2EMU_HELP', () => {
+    const env = { DB2EMU_VERBOSE: '1', DB2EMU_KEEP_DYNAMIC: 'yes', DB2EMU_HELP: '1' }
+    const { options, verbose, help } = parseCliOptions(['--no-verbose'], env)
+    expect(verbose).toBe(false)
+    expect(options.keepDynamic).toBe(true)
+    expect(help).toBe(false)
   })
 
   it('lists every flag with its variable in the help', () => {

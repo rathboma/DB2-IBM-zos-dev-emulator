@@ -105,8 +105,8 @@ so test files can run emulators with different settings side by side.
 | `--keep-dynamic`    | `DB2EMU_KEEP_DYNAMIC`    | off                | KEEPDYNAMIC(YES)                                   |
 | `--verbose`         | `DB2EMU_VERBOSE`         | off                | Log one line per request and reply                 |
 
-A flag wins over its variable. Boolean variables take `1`, `true`, `yes` or
-`on`.
+A flag wins over its variable, and `--no-verbose` (and so on) turns a boolean
+variable off. Boolean variables take `1`, `true`, `yes` or `on`.
 
 ### `startEmulator` options
 

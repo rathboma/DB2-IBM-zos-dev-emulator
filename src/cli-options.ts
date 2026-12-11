@@ -6,14 +6,14 @@ import type { EmulatorOptions } from './config'
  * Command-line flags. Each one can also be set with an environment variable,
  * DB2EMU_ and the flag name in upper case with `_` for `-` (for example
  * DB2EMU_DATE_FORMAT=USA), which is how the Docker image is configured. A
- * flag wins over its variable.
+ * flag wins over its variable; `--no-verbose` and the like turn a boolean off.
  */
 const FLAGS = {
   host: { type: 'string', help: 'interface to listen on (default 127.0.0.1)' },
   port: { type: 'string', help: 'TCP port (default 50446)' },
   profile: { type: 'string', help: 'zos or ibmi (default zos)' },
   location: { type: 'string', help: 'location name (default DSNLOC1, ibmi: EMULATOR)' },
-  'product-id': { type: 'string', help: 'PRDID, e.g. DSN12015 (default DSN13015)' },
+  'product-id': { type: 'string', help: 'PRDID, e.g. DSN12015 (default DSN13015, ibmi: QSQ07050)' },
   sqlam: { type: 'string', help: 'highest SQLAM level granted, 7-10 (default 10)' },
   'date-format': { type: 'string', help: 'ISO, USA, EUR or JIS (default ISO)' },
   'time-format': { type: 'string', help: 'ISO, USA, EUR or JIS (default ISO)' },
@@ -53,6 +53,7 @@ export function parseCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliOpti
     args: argv,
     options: Object.fromEntries(Object.entries(FLAGS).map(([k, f]) => [k, { type: f.type }])),
     strict: true,
+    allowNegative: true,
   })
   const str = (flag: Flag): string | undefined => {
     const v = values[flag] ?? env[envName(flag)]
@@ -64,11 +65,11 @@ export function parseCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliOpti
   }
   const options: EmulatorOptions = {
     host: str('host') ?? '127.0.0.1',
-    port: int('port', str('port') ?? '50446'),
+    port: int('port', str('port') ?? '50446', 0, 65535),
     profile: oneOf('profile', str('profile') ?? 'zos', ['zos', 'ibmi']) as 'zos' | 'ibmi',
     location: str('location'),
     productId: str('product-id'),
-    sqlam: optional(str('sqlam'), (v) => int('sqlam', v)),
+    sqlam: optional(str('sqlam'), (v) => int('sqlam', v, 7, 10)),
     dateFormat: optional(str('date-format'), (v) => format('date-format', v)),
     timeFormat: optional(str('time-format'), (v) => format('time-format', v)),
     users: optional(str('users'), parseUsers),
@@ -77,16 +78,19 @@ export function parseCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliOpti
     currentData: bool('current-data'),
     keepDynamic: bool('keep-dynamic'),
   }
-  return { options, verbose: bool('verbose'), help: bool('help') }
+  // --help is a flag only: a stray DB2EMU_HELP must not stop a container starting.
+  return { options, verbose: bool('verbose'), help: values.help === true }
 }
 
 function optional<T>(v: string | undefined, f: (v: string) => T): T | undefined {
   return v === undefined ? undefined : f(v)
 }
 
-function int(flag: string, v: string): number {
-  if (!/^\d+$/.test(v)) throw new RangeError(`--${flag} must be a whole number, not ${v}`)
-  return Number(v)
+function int(flag: string, v: string, min: number, max: number): number {
+  const n = Number(v)
+  if (!/^\d+$/.test(v) || n < min || n > max)
+    throw new RangeError(`--${flag} must be a whole number from ${min} to ${max}, not ${v}`)
+  return n
 }
 
 function oneOf(flag: string, v: string, allowed: string[]): string {
