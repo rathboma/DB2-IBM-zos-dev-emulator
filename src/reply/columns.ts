@@ -1,0 +1,88 @@
+import type { CcsidSet } from '../config'
+import { SqlType } from '../engine/types'
+import type { Db2Type } from '../engine/types'
+
+/** How a column travels in QRYDSC/QRYDTA, and what SQLDARD says about it. */
+export interface WireField {
+  /** DRDA type code (FD:OCA), nullable variant included. */
+  drdaType: number
+  /** Field length in the descriptor: bytes, characters, or precision << 8 | scale. */
+  length: number
+  /** CCSID for SQLDARD; 0 for numbers and binary types. */
+  ccsid: number
+  /** The CCSID differs from the session default for its kind: needs MDD + SDA. */
+  override: boolean
+  type: Db2Type
+}
+
+/** The session's default CCSIDs (ACCRDBRM TYPDEFOVR). */
+export type SessionCcsids = CcsidSet
+
+/**
+ * Map a Db2 type to its DRDA field. EBCDIC table columns use the subsystem
+ * CCSIDs; Unicode table columns (and the catalog) use 367/1208/1200 and so
+ * need an MDD/SDA override in QRYDSC, since the session's CCSIDs are EBCDIC.
+ */
+export function wireField(
+  t: Db2Type,
+  ebcdic: CcsidSet,
+  unicode: CcsidSet,
+  session: SessionCcsids,
+): WireField {
+  const n = t.nullable ? 1 : 0
+  const field = (drda: number, length: number, ccsid = 0, override = false): WireField => ({
+    drdaType: drda + n,
+    length,
+    ccsid,
+    override,
+    type: t,
+  })
+  const set = t.scheme === 'UNICODE' ? unicode : ebcdic
+  switch (t.sqlType) {
+    case SqlType.SMALLINT:
+      return field(0x04, 2)
+    case SqlType.INTEGER:
+      return field(0x02, 4)
+    case SqlType.BIGINT:
+      return field(0x16, 8)
+    case SqlType.FLOAT:
+      return t.length === 4 ? field(0x0c, 4) : field(0x0a, 8)
+    case SqlType.DECIMAL:
+      return field(0x0e, (t.precision << 8) | t.scale)
+    case SqlType.DATE:
+      return field(0x20, 10, session.sbcs)
+    case SqlType.TIME:
+      return field(0x22, 8, session.sbcs)
+    case SqlType.TIMESTAMP:
+      return field(0x24, t.length, session.sbcs)
+    case SqlType.BINARY:
+      return field(0xc0, t.length)
+    case SqlType.VARBINARY:
+      return field(0xc2, t.length)
+    case SqlType.ROWID:
+      return field(0x1e, t.length)
+    case SqlType.GRAPHIC:
+    case SqlType.VARGRAPHIC: {
+      const ccsid = set.graphic
+      return field(
+        t.sqlType === SqlType.GRAPHIC ? 0x36 : 0x38,
+        t.length,
+        ccsid,
+        ccsid !== session.graphic,
+      )
+    }
+    default:
+      return charField(t, set, session, field)
+  }
+}
+
+type Make = (drda: number, length: number, ccsid?: number, override?: boolean) => WireField
+
+function charField(t: Db2Type, set: CcsidSet, session: SessionCcsids, field: Make): WireField {
+  const fixed = t.sqlType === SqlType.CHAR
+  if (t.charKind === 'bit') return field(fixed ? 0x26 : 0x28, t.length, 65535)
+  if (t.charKind === 'mixed') {
+    return field(fixed ? 0x3c : 0x3e, t.length, set.mixed, set.mixed !== session.mixed)
+  }
+  return field(fixed ? 0x30 : 0x32, t.length, set.sbcs, set.sbcs !== session.sbcs)
+}

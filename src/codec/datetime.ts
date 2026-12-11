@@ -1,0 +1,69 @@
+/** Db2 date and time string formats (the DATE/TIME install options of DSNHDECP). */
+export type DateTimeFormat = 'ISO' | 'USA' | 'EUR' | 'JIS'
+
+const pad = (n: number | string, width = 2) => String(n).padStart(width, '0')
+
+/**
+ * Canonical stored forms: DATE `yyyy-mm-dd`, TIME `hh.mm.ss`, TIMESTAMP
+ * `yyyy-mm-dd-hh.mm.ss.ffffff` (fraction 0 to 12 digits). Input in any Db2
+ * string format (ISO, USA, EUR, JIS) or the ISO 8601 forms clients send.
+ */
+export function normalizeDate(text: string): string {
+  const t = text.trim()
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t)
+  if (m) return `${m[1]}-${pad(m[2]!)}-${pad(m[3]!)}`
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t)
+  if (m) return `${m[3]}-${pad(m[1]!)}-${pad(m[2]!)}`
+  m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t)
+  if (m) return `${m[3]}-${pad(m[2]!)}-${pad(m[1]!)}`
+  throw new RangeError(`invalid date string: ${text}`)
+}
+
+export function normalizeTime(text: string): string {
+  const t = text.trim()
+  let m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(t)
+  if (m) {
+    let hour = Number(m[1]) % 12
+    if (m[3]!.toUpperCase() === 'PM') hour += 12
+    return `${pad(hour)}.${m[2]}.00`
+  }
+  m = /^(\d{1,2})[.:](\d{2})(?:[.:](\d{2}))?$/.exec(t)
+  if (m) return `${pad(m[1]!)}.${m[2]}.${m[3] ?? '00'}`
+  throw new RangeError(`invalid time string: ${text}`)
+}
+
+export function normalizeTimestamp(text: string, scale = 6): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[-T ](\d{2})[.:](\d{2})[.:](\d{2})(?:[.,](\d{1,12}))?/.exec(
+    text.trim(),
+  )
+  if (!m) throw new RangeError(`invalid timestamp string: ${text}`)
+  const fraction = (m[7] ?? '').padEnd(scale, '0').slice(0, scale)
+  const base = `${m[1]}-${m[2]}-${m[3]}-${m[4]}.${m[5]}.${m[6]}`
+  return scale > 0 ? `${base}.${fraction}` : base
+}
+
+/** A stored DATE in the server's format. */
+export function formatDate(stored: string, format: DateTimeFormat): string {
+  const [y, mo, d] = normalizeDate(stored).split('-')
+  if (format === 'USA') return `${mo}/${d}/${y}`
+  if (format === 'EUR') return `${d}.${mo}.${y}`
+  return `${y}-${mo}-${d}`
+}
+
+/** A stored TIME in the server's format (8 characters in every format). */
+export function formatTime(stored: string, format: DateTimeFormat): string {
+  const [h, mi, s] = normalizeTime(stored).split('.')
+  if (format === 'USA') {
+    const hour = Number(h)
+    const ampm = hour >= 12 ? 'PM' : 'AM'
+    return `${pad(hour % 12 === 0 ? 12 : hour % 12)}:${mi} ${ampm}`
+  }
+  if (format === 'JIS') return `${h}:${mi}:${s}`
+  return `${h}.${mi}.${s}`
+}
+
+/** Bytes of a TIMESTAMP(scale) string: 19, or 20 + scale. */
+export const timestampLength = (scale: number) => (scale === 0 ? 19 : 20 + scale)
+
+/** Fraction digits of a TIMESTAMP from its described length. */
+export const timestampScale = (length: number) => (length <= 19 ? 0 : length - 20)

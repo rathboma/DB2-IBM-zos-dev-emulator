@@ -1,0 +1,73 @@
+import { normalizeDate, normalizeTime, normalizeTimestamp } from '../codec/datetime'
+import { formatDecimal } from '../codec/numbers'
+import { SqlError } from './sql-error'
+import { SqlType } from './types'
+import type { Db2Type } from './types'
+
+/** A value SQLite can bind. */
+export type SqliteValue = null | number | bigint | string | Uint8Array
+
+/**
+ * Convert a parameter value to what is stored for a column of type `t`:
+ * DATE/TIME/TIMESTAMP in canonical ISO form, DECIMAL as an exact string,
+ * CHAR without trailing blanks (Db2 compares CHAR blank-padded).
+ */
+export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
+  if (v === null || v === undefined) return null
+  if (typeof v === 'boolean') return v ? 1 : 0
+  if (!t) return plain(v)
+  try {
+    switch (t.sqlType) {
+      case SqlType.DATE:
+        return normalizeDate(String(v))
+      case SqlType.TIME:
+        return normalizeTime(String(v))
+      case SqlType.TIMESTAMP:
+        return normalizeTimestamp(String(v), t.scale)
+      case SqlType.DECIMAL:
+        return formatDecimal(v, t.scale)
+      case SqlType.SMALLINT:
+      case SqlType.INTEGER:
+      case SqlType.BIGINT:
+        return typeof v === 'string' ? BigInt(v.trim()) : plain(v)
+      case SqlType.FLOAT:
+        return Number(v)
+      case SqlType.CHAR:
+        return typeof v === 'string' ? v.replace(/ +$/, '') : plain(v)
+      default:
+        return plain(v)
+    }
+  } catch (err) {
+    if (err instanceof SqlError) throw err
+    throw new SqlError(-180, '22007', [t.name, String(v).slice(0, 30)])
+  }
+}
+
+function plain(v: unknown): SqliteValue {
+  if (typeof v === 'number' || typeof v === 'bigint' || typeof v === 'string') return v
+  if (v instanceof Uint8Array) return v
+  return String(v)
+}
+
+/** Convert a stored value to the JS value the wire encoder expects for type `t`. */
+export function fromStored(t: Db2Type, v: unknown): unknown {
+  if (v === null || v === undefined) return null
+  switch (t.sqlType) {
+    case SqlType.SMALLINT:
+    case SqlType.INTEGER:
+    case SqlType.BIGINT:
+      return typeof v === 'bigint' ? v : BigInt(Math.trunc(Number(v)))
+    case SqlType.FLOAT:
+      return Number(v)
+    case SqlType.DECIMAL:
+      return formatDecimal(typeof v === 'bigint' ? v.toString() : v, t.scale)
+    case SqlType.BINARY:
+    case SqlType.VARBINARY:
+    case SqlType.ROWID:
+      return Buffer.from(v instanceof Uint8Array ? v : Buffer.from(String(v)))
+    default:
+      if (t.charKind === 'bit')
+        return Buffer.from(v instanceof Uint8Array ? v : Buffer.from(String(v), 'latin1'))
+      return v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : String(v)
+  }
+}

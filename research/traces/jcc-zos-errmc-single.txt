@@ -1,0 +1,715 @@
+# SQLERRMC tokens in SQLERRMSG_s: decoded with CCSIDSBC
+# Black-box observation of IBM JCC against our own scripted fake server (/tmp/jcc-work/fakehost.py) or the local Db2 LUW 11.5.8 container.
+# Fake-server log (decoded request trees + hex, '<<' = our replies) first, then JCC's own traceLevel=-1 output. Passwords masked. Stack frames removed.
+
+######## FAKE SERVER WIRE LOG
+=== connection 1 profile=zos cfg={'errmc': 's', 'srvclsnm': 'DB2', 'prdid': 'DSN12015', 'srvrlslv': 'DSN12015', 'typdef': 'QTDSQL370', 'sbc': '37', 'dbc': '65535', 'mbc': '65535', 'srvnam': 'DSN1', 'extnam': 'DSN1DIST', 'errproc': 'DSNXRRC ', 'rdb': 'DSNLOC1'}
+>> DSS type=1 flags=41 corr=1 len=220
+  1041 EXCSAT len=214
+    115E EXTNAM len=145 84 82 f2 91 83 83 6d 81 97 97 93 89 83 81 a3 89 96 95 40 40 d1 c3 c3 f0 f4 f3 f2 f0 f3 f0 f0 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 60  "db2jcc_application  JCC04320300................................-0001root                          Ø.........................0128             "
+    116D SRVNAM len=13 f1 f2 f7 4b f0 4b f0 4b f1  "127.0.0.1"
+    115A SRVRLSLV len=12 d1 c3 c3 f0 f4 f3 f2 f0  "JCC04320"
+    1404 MGRLVLLS len=28 14 03 00 0a 24 07 00 0b 1c 08 04 b8 24 0f 00 0c 14 40 00 0a 14 74 00 08
+    1147 SRVCLSNM len=12 d8 c4 c2 f2 61 d1 e5 d4  "QDB2/JVM"
+    0000  00 dc d0 41 00 01 00 d6 10 41 00 91 11 5e 84 82  |...A.....A...^..| .ü}....O...j.;db
+    0010  f2 91 83 83 6d 81 97 97 93 89 83 81 a3 89 96 95  |....m...........| 2jcc_application
+    0020  40 40 d1 c3 c3 f0 f4 f3 f2 f0 f3 f0 f0 00 00 00  |@@..............|   JCC04320300...
+    0030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| ................
+    0040  00 00 00 00 00 00 00 00 00 00 00 00 00 60 f0 f0  |.............`..| .............-00
+    0050  f0 f1 99 96 96 a3 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| 01root          
+    0060  40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40  |@@@@@@@@@@@@@@@@|                 
+    0070  80 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| Ø...............
+    0080  00 00 00 00 00 00 00 00 00 00 f0 f1 f2 f8 40 40  |..............@@| ..........0128  
+    0090  40 40 40 40 40 40 40 40 40 40 40 00 0d 11 6d f1  |@@@@@@@@@@@...m.|            ..._1
+    00a0  f2 f7 4b f0 4b f0 4b f1 00 0c 11 5a d1 c3 c3 f0  |..K.K.K....Z....| 27.0.0.1...!JCC0
+    00b0  f4 f3 f2 f0 00 1c 14 04 14 03 00 0a 24 07 00 0b  |............$...| 4320............
+    00c0  1c 08 04 b8 24 0f 00 0c 14 40 00 0a 14 74 00 08  |....$....@...t..| ...½..... ...È..
+    00d0  00 0c 11 47 d8 c4 c2 f2 61 d1 e5 d4              |...G....a...    | ...åQDB2/JVM
+>> DSS type=1 flags=01 corr=2 len=38
+  106D ACCSEC len=32
+    11A2 SECMEC len=6 00 03
+    2110 RDBNAM len=22 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  "DSNLOC1           "
+    0000  00 26 d0 01 00 02 00 20 10 6d 00 06 11 a2 00 03  |.&..... .m......| ..}......_...s..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40                                |@@@@@@          |       
+<< DSS type=3 flags=43 corr=1 EXCSATRD
+    0000  00 49 d0 43 00 01 00 43 14 43 00 0c 11 5e c4 e2  |.I.C...C.C...^..| .ñ}ä...ä.ä...;DS
+    0010  d5 f1 c4 c9 e2 e3 00 18 14 04 14 03 00 0a 24 07  |..............$.| N1DIST..........
+    0020  00 0a 24 0f 00 08 14 40 00 09 14 74 00 08 00 07  |..$....@...t....| ....... ...È....
+    0030  11 47 c4 c2 f2 00 08 11 6d c4 e2 d5 f1 00 0c 11  |.G......m.......| .åDB2..._DSN1...
+    0040  5a c4 e2 d5 f1 f2 f0 f1 f5                       |Z........       | !DSN12015
+<< DSS type=3 flags=03 corr=2 ACCSECRD
+    0000  00 10 d0 03 00 02 00 0a 14 ac 00 06 11 a2 00 03  |................| ..}......Ð...s..
+>> DSS type=1 flags=41 corr=1 len=59
+  106E SECCHK len=53
+    11A2 SECMEC len=6 00 03
+    2110 RDBNAM len=22 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  "DSNLOC1           "
+    11A0 USRID len=11 a3 a2 a3 a4 a2 85 99  "tstuser"
+    11A1 PASSWORD len=12 3c 6d 61 73 6b 65 64 3e
+    0000  00 3b d0 41 00 01 00 35 10 6e 00 06 11 a2 00 03  |.;.A...5.n......| ..}......>...s..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40 00 0b 11 a0 a3 a2 a3 a4 a2 85  |@@@@@@..........|       ...µtstuse
+    0030  99 00 0a 11 a1 5c 5c 5c 5c 5c 5c                 |...........     | r...~******
+>> DSS type=1 flags=01 corr=2 len=205
+  2001 ACCRDB len=199
+    2110 RDBNAM len=22 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  "DSNLOC1           "
+    210F RDBACCCL len=6 24 07
+    112E PRDID len=12 d1 c3 c3 f0 f4 f3 f2 f0  "JCC04320"
+    2104 PRDDTA len=114 6d d1 c3 c3 f0 f4 f3 f2 f0 f1 f2 f7 4b f0 4b f0 4b f1 40 40 40 40 40 40 40 40 40 84 82 f2 91 83 83 6d 81 97 97 93 89 83 81 a3 89 96 95 40 40 a3 a2 a3 a4 a2 85 99 40 36 d1 c3 c3 f0 f4 f3 f2 f0  "_JCC04320127.0.0.1         db2jcc_application  tstuser .JCC04320127.0.0.1                                     "
+    002F TYPDEFNAM len=13 d8 e3 c4 e2 d8 d3 c1 e2 c3  "QTDSQLASC"
+    0035 TYPDEFOVR len=28
+      119C CCSIDSBC len=6 04 b8
+      119D CCSIDDBC len=6 04 b0
+      119E CCSIDMBC len=6 04 b8
+      1913 CCSIDXML len=6 04 b8
+    0000  00 cd d0 01 00 02 00 c7 20 01 00 16 21 10 c4 e2  |........ ...!...| .ò}....G......DS
+    0010  d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| NLOC1           
+    0020  00 06 21 0f 24 07 00 0c 11 2e d1 c3 c3 f0 f4 f3  |..!.$...........| ..........JCC043
+    0030  f2 f0 00 72 21 04 6d d1 c3 c3 f0 f4 f3 f2 f0 f1  |...r!.m.........| 20.Ê.._JCC043201
+    0040  f2 f7 4b f0 4b f0 4b f1 40 40 40 40 40 40 40 40  |..K.K.K.@@@@@@@@| 27.0.0.1        
+    0050  40 84 82 f2 91 83 83 6d 81 97 97 93 89 83 81 a3  |@......m........|  db2jcc_applicat
+    0060  89 96 95 40 40 a3 a2 a3 a4 a2 85 99 40 36 d1 c3  |...@@.......@6..| ion  tstuser .JC
+    0070  c3 f0 f4 f3 f2 f0 f1 f2 f7 4b f0 4b f0 4b f1 40  |.........K.K.K.@| C04320127.0.0.1 
+    0080  40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40  |@@@@@@@@@@@@@@@@|                 
+    0090  40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40  |@@@@@@@@@@@@@@@@|                 
+    00a0  40 40 40 40 00 0d 00 2f d8 e3 c4 e2 d8 d3 c1 e2  |@@@@.../........|     ....QTDSQLAS
+    00b0  c3 00 1c 00 35 00 06 11 9c 04 b8 00 06 11 9d 04  |....5...........| C.......æ.½...¸.
+    00c0  b0 00 06 11 9e 04 b8 00 06 19 13 04 b8           |.............   | ^...Æ.½.....½
+<< DSS type=2 flags=42 corr=1 SECCHKRM
+    0000  00 15 d0 42 00 01 00 0f 12 19 00 06 11 49 00 00  |...B.........I..| ..}â.........ñ..
+    0010  00 05 11 a4 00                                   |.....           | ...u.
+<< DSS type=2 flags=02 corr=2 ACCRDBRM
+    0000  00 5d d0 02 00 02 00 57 22 01 00 06 11 49 00 00  |.].....W"....I..| .)}....ï.....ñ..
+    0010  00 0c 11 2e c4 e2 d5 f1 f2 f0 f1 f5 00 0d 00 2f  |.............../| ....DSN12015....
+    0020  d8 e3 c4 e2 d8 d3 f3 f7 f0 00 16 00 35 00 06 11  |............5...| QTDSQL370.......
+    0030  9c 00 25 00 06 11 9d ff ff 00 06 11 9e ff ff 00  |..%.............| æ.....¸.....Æ...
+    0040  1e 21 35 c7 c1 f0 f0 f0 f0 f0 f1 4b c1 f1 f2 f3  |.!5........K....| ...GA000001.A123
+    0050  4b f2 f6 f1 f2 f1 f1 f1 f6 f3 f5 f2 f0           |K............   | .261211163520
+>> DSS type=1 flags=51 corr=1 len=142
+  200B EXCSQLSTT len=136
+    2113 PKGNAMCSN len=68 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40 c4 c2 f2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40 40 40 e2 e8 e2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40 40 40 4f 42 61 44 56 45 46 77 00 01  "DSNLOC1           DB2LIC            SYSLIC            !â/àîáãÏ.."
+    2105 RDBCMTOK len=5 f1
+    2111 OUTEXP len=5 f1
+    2114 QRYBLKSZ len=8 00 00 7f ff
+    2141 MAXBLKEXT len=6 ff ff
+    2140 MAXRSLCNT len=6 ff ff
+    2142 RSLSETFLG len=5 04
+    2138 PRCNAM len=21 e2 e8 e2 c9 c2 d4 4b c4 c2 f2 c3 d6 d5 6d d3 c9 c3
+    1900 MONITOR len=8 e0 00 00 00
+    0000  00 8e d0 51 00 01 00 88 20 0b 00 44 21 13 c4 e2  |...Q.... ..D!...| .þ}é...h...à..DS
+    0010  d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| NLOC1           
+    0020  c4 c2 f2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| DB2LIC          
+    0030  40 40 e2 e8 e2 d3 c9 c3 40 40 40 40 40 40 40 40  |@@......@@@@@@@@|   SYSLIC        
+    0040  40 40 40 40 4f 42 61 44 56 45 46 77 00 01 00 05  |@@@@OBaDVEFw....|     |â/àîáãÏ....
+    0050  21 05 f1 00 05 21 11 f1 00 08 21 14 00 00 7f ff  |!....!....!.....| ..1....1......".
+    0060  00 06 21 41 ff ff 00 06 21 40 ff ff 00 05 21 42  |..!A....!@....!B| ......... .....â
+    0070  04 00 15 21 38 e2 e8 e2 c9 c2 d4 4b c4 c2 f2 c3  |...!8......K....| .....SYSIBM.DB2C
+    0080  d6 d5 6d d3 c9 c3 00 08 19 00 e0 00 00 00        |..m...........  | ON_LIC....\...
+>> DSS type=3 flags=03 corr=1 len=95
+  2412 SQLDTA len=89 00 22 00 10 18 76 d0 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 06 71 e4 d0 00 01 00 33 14 7a 00 00 00 09 31 32 37 2e 30 2e 30 2e 31 00 00 09 31 32 37 2e 30 2e 30 2e 31 00
+    0000  00 5f d0 03 00 01 00 59 24 12 00 22 00 10 18 76  |._.....Y$.."...v| .¬}....ß.......Î
+    0010  d0 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff  |.?..?..?..?..?..| }.".."..".."..".
+    0020  3f 7f ff 3f 7f ff 06 71 e4 d0 00 01 00 33 14 7a  |?..?...q.....3.z| .".."..ÉU}.....:
+    0030  00 00 00 09 31 32 37 2e 30 2e 30 2e 31 00 00 09  |....127.0.0.1...| ................
+    0040  31 32 37 2e 30 2e 30 2e 31 00 00 07 74 73 74 75  |127.0.0.1...tstu| ............ÈËÈÍ
+    0050  73 65 72 00 00 06 30 34 33 32 30 30 ff ff ff     |ser...043200... | ËÁÊ............
+<< DSS type=2 flags=52 corr=1 RDBUPDRM
+    0000  00 26 d0 52 00 01 00 20 22 18 00 06 11 49 00 00  |.&.R... "....I..| ..}ê.........ñ..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40                                |@@@@@@          |       
+<< DSS type=3 flags=03 corr=1 SQLCARD
+    0000  00 59 d0 03 00 01 00 53 24 08 00 00 00 00 00 f0  |.Y.....S$.......| .ß}....ë.......0
+    0010  f0 f0 f0 f0 c4 e2 d5 e7 d9 d9 c3 40 00 00 00 00  |...........@....| 0000DSNXRRC ....
+    0020  00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00  |................| ................
+    0030  00 00 00 00 00 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| .....           
+    0040  00 12 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40  |.........@@@@@@@| ..DSNLOC1       
+    0050  40 40 40 40 00 00 00 00 ff                       |@@@@.....       |     .....
+>> DSS type=1 flags=01 corr=1 len=10
+  200E RDBCMM len=4
+    0000  00 0a d0 01 00 01 00 04 20 0e                    |........ .      | ..}.......
+<< DSS type=2 flags=52 corr=1 ENDUOWRM
+    0000  00 15 d0 52 00 01 00 0f 22 0c 00 06 11 49 00 04  |...R...."....I..| ..}ê.........ñ..
+    0010  00 05 21 15 01                                   |..!..           | .....
+<< DSS type=3 flags=03 corr=1 SQLCARD
+    0000  00 0b d0 03 00 01 00 05 24 08 ff                 |........$..     | ..}........
+>> DSS type=1 flags=51 corr=1 len=96
+  200B EXCSQLSTT len=90
+    2113 PKGNAMCSN len=68 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40 c4 c2 f2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40 40 40 e2 e8 e2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40 40 40 6f 41 36 63 57 45 46 77 00 01  "DSNLOC1           DB2LIC            SYSLIC            ?..ÄïáãÏ.."
+    2105 RDBCMTOK len=5 f1
+    2111 OUTEXP len=5 f1
+    1900 MONITOR len=8 e0 00 00 00
+    0000  00 60 d0 51 00 01 00 5a 20 0b 00 44 21 13 c4 e2  |.`.Q...Z ..D!...| .-}é...!...à..DS
+    0010  d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| NLOC1           
+    0020  c4 c2 f2 d3 c9 c3 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| DB2LIC          
+    0030  40 40 e2 e8 e2 d3 c9 c3 40 40 40 40 40 40 40 40  |@@......@@@@@@@@|   SYSLIC        
+    0040  40 40 40 40 6f 41 36 63 57 45 46 77 00 01 00 05  |@@@@oA6cWEFw....|     ?..ÄïáãÏ....
+    0050  21 05 f1 00 05 21 11 f1 00 08 19 00 e0 00 00 00  |!....!..........| ..1....1....\...
+>> DSS type=3 flags=43 corr=1 len=91
+  2412 SQLDTA len=85 00 1f 00 10 15 76 d0 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 06 71 e4 d0 00 01 00 32 14 7a 00 00 00 09 31 32 37 2e 30 2e 30 2e 31 00 00 09 31 32 37 2e 30 2e 30 2e 31 00 00 07 74
+    0000  00 5b d0 43 00 01 00 55 24 12 00 1f 00 10 15 76  |.[.C...U$......v| .$}ä...í.......Î
+    0010  d0 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff 3f 7f ff  |.?..?..?..?..?..| }.".."..".."..".
+    0020  3f 7f ff 06 71 e4 d0 00 01 00 32 14 7a 00 00 00  |?...q.....2.z...| ."..ÉU}.....:...
+    0030  09 31 32 37 2e 30 2e 30 2e 31 00 00 09 31 32 37  |.127.0.0.1...127| ................
+    0040  2e 30 2e 30 2e 31 00 00 07 74 73 74 75 73 65 72  |.0.0.1...tstuser| .........ÈËÈÍËÁÊ
+    0050  00 00 06 30 34 33 32 30 30 ff ff                 |...043200..     | ...........
+>> DSS type=1 flags=01 corr=2 len=10
+  200E RDBCMM len=4
+    0000  00 0a d0 01 00 02 00 04 20 0e                    |........ .      | ..}.......
+<< DSS type=2 flags=52 corr=1 RDBUPDRM
+    0000  00 26 d0 52 00 01 00 20 22 18 00 06 11 49 00 00  |.&.R... "....I..| ..}ê.........ñ..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40                                |@@@@@@          |       
+<< DSS type=3 flags=43 corr=1 SQLCARD
+    0000  00 59 d0 43 00 01 00 53 24 08 00 00 00 00 00 f0  |.Y.C...S$.......| .ß}ä...ë.......0
+    0010  f0 f0 f0 f0 c4 e2 d5 e7 d9 d9 c3 40 00 00 00 00  |...........@....| 0000DSNXRRC ....
+    0020  00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00  |................| ................
+    0030  00 00 00 00 00 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| .....           
+    0040  00 12 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40  |.........@@@@@@@| ..DSNLOC1       
+    0050  40 40 40 40 00 00 00 00 ff                       |@@@@.....       |     .....
+<< DSS type=2 flags=52 corr=2 ENDUOWRM
+    0000  00 15 d0 52 00 02 00 0f 22 0c 00 06 11 49 00 04  |...R...."....I..| ..}ê.........ñ..
+    0010  00 05 21 15 01                                   |..!..           | .....
+<< DSS type=3 flags=03 corr=2 SQLCARD
+    0000  00 0b d0 03 00 02 00 05 24 08 ff                 |........$..     | ..}........
+>> DSS type=1 flags=51 corr=1 len=96
+  200D PRPSQLSTT len=90
+    2113 PKGNAMCSN len=68 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40 d5 e4 d3 d3 c9 c4 40 40 40 40 40 40 40 40 40 40 40 40 e2 e8 e2 d3 c8 f2 f0 f0 40 40 40 40 40 40 40 40 40 40 53 59 53 4c 56 4c 30 31 00 01  "DSNLOC1           NULLID            SYSLH200          ëßë<î<...."
+    2116 RTNSQLDA len=5 f1
+    2146 TYPSQLDA len=5 04
+    1900 MONITOR len=8 a0 00 00 00
+    0000  00 60 d0 51 00 01 00 5a 20 0d 00 44 21 13 c4 e2  |.`.Q...Z ..D!...| .-}é...!...à..DS
+    0010  d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| NLOC1           
+    0020  d5 e4 d3 d3 c9 c4 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| NULLID          
+    0030  40 40 e2 e8 e2 d3 c8 f2 f0 f0 40 40 40 40 40 40  |@@........@@@@@@|   SYSLH200      
+    0040  40 40 40 40 53 59 53 4c 56 4c 30 31 00 01 00 05  |@@@@SYSLVL01....|     ëßë<î<......
+    0050  21 16 f1 00 05 21 46 04 00 08 19 00 a0 00 00 00  |!....!F.........| ..1...ã.....µ...
+>> DSS type=3 flags=53 corr=1 len=30
+  2450 SQLATTR len=24 00 00 00 00 0e 46 4f 52 20 52 45 41 44 20 4f 4e 4c 59 20 ff
+    0000  00 1e d0 53 00 01 00 18 24 50 00 00 00 00 0e 46  |...S....$P.....F| ..}ë.....&.....ã
+    0010  4f 52 20 52 45 41 44 20 4f 4e 4c 59 20 ff        |OR READ ONLY .  | |ê.êá.à.|+<ß..
+>> DSS type=3 flags=43 corr=1 len=43
+  2414 SQLSTT len=37 00 00 00 00 1b 53 45 4c 45 43 54 20 2a 20 46 52 4f 4d 20 4e 4f 5f 53 55 43 48 5f 54 41 42 4c 45 ff
+    0000  00 2b d0 43 00 01 00 25 24 14 00 00 00 00 1b 53  |.+.C...%$......S| ..}ä...........ë
+    0010  45 4c 45 43 54 20 2a 20 46 52 4f 4d 20 4e 4f 5f  |ELECT * FROM NO_| á<áäè...ãê|(.+|¬
+    0020  53 55 43 48 5f 54 41 42 4c 45 ff                 |SUCH_TABLE.     | ëíäç¬è.â<á.
+>> DSS type=1 flags=01 corr=2 len=145
+  200C OPNQRY len=139
+    2113 PKGNAMCSN len=68 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40 d5 e4 d3 d3 c9 c4 40 40 40 40 40 40 40 40 40 40 40 40 e2 e8 e2 d3 c8 f2 f0 f0 40 40 40 40 40 40 40 40 40 40 53 59 53 4c 56 4c 30 31 00 01  "DSNLOC1           NULLID            SYSLH200          ëßë<î<...."
+    2114 QRYBLKSZ len=8 00 00 7f ff
+    215D QRYCLSIMP len=5 01
+    1900 MONITOR len=8 e0 00 00 00
+    2147 OUTOVROPT len=5 03
+    214B DYNDTAFMT len=5 f1
+    2137 MEDDTASZ len=12 00 00 00 00 00 10 00 00
+    2136 SMLDTASZ len=12 00 00 00 00 00 00 30 00
+    2134 QRYEXTDTASZ len=12 00 00 00 00 00 a0 00 00
+    0000  00 91 d0 01 00 02 00 8b 20 0c 00 44 21 13 c4 e2  |........ ..D!...| .j}....»...à..DS
+    0010  d5 d3 d6 c3 f1 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| NLOC1           
+    0020  d5 e4 d3 d3 c9 c4 40 40 40 40 40 40 40 40 40 40  |......@@@@@@@@@@| NULLID          
+    0030  40 40 e2 e8 e2 d3 c8 f2 f0 f0 40 40 40 40 40 40  |@@........@@@@@@|   SYSLH200      
+    0040  40 40 40 40 53 59 53 4c 56 4c 30 31 00 01 00 08  |@@@@SYSLVL01....|     ëßë<î<......
+    0050  21 14 00 00 7f ff 00 05 21 5d 01 00 08 19 00 e0  |!.......!]......| ...."....).....\
+    0060  00 00 00 00 05 21 47 03 00 05 21 4b f1 00 0c 21  |.....!G...!K...!| ......å.....1...
+    0070  37 00 00 00 00 00 10 00 00 00 0c 21 36 00 00 00  |7..........!6...| ................
+    0080  00 00 00 30 00 00 0c 21 34 00 00 00 00 00 a0 00  |...0...!4.......| ..............µ.
+    0090  00                                               |.               | .
+    SQL (m via utf-8): SELECT * FROM NO_SUCH_TABLE
+<< DSS type=3 flags=43 corr=1 SQLCARD
+    0000  00 66 d0 43 00 01 00 60 24 08 00 ff ff ff 34 f4  |.f.C...`$.....4.| .Ã}ä...-.......4
+    0010  f2 f7 f0 f4 c4 e2 d5 e7 d9 d9 c3 40 00 00 00 00  |...........@....| 2704DSNXRRC ....
+    0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| ................
+    0030  00 00 00 00 00 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| .....           
+    0040  00 12 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40  |.........@@@@@@@| ..DSNLOC1       
+    0050  40 40 40 40 00 00 00 0d d5 d6 6d e2 e4 c3 c8 6d  |@@@@......m....m|     ....NO_SUCH_
+    0060  e3 c1 c2 d3 c5 ff                                |......          | TABLE.
+<< DSS type=2 flags=52 corr=2 OPNQFLRM
+    0000  00 26 d0 52 00 02 00 20 22 12 00 06 11 49 00 08  |.&.R... "....I..| ..}ê.........ñ..
+    0010  00 16 21 10 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40  |..!........@@@@@| ....DSNLOC1     
+    0020  40 40 40 40 40 40                                |@@@@@@          |       
+<< DSS type=3 flags=03 corr=2 SQLCARD
+    0000  00 66 d0 03 00 02 00 60 24 08 00 ff ff ff 34 f4  |.f.....`$.....4.| .Ã}....-.......4
+    0010  f2 f7 f0 f4 c4 e2 d5 e7 d9 d9 c3 40 00 00 00 00  |...........@....| 2704DSNXRRC ....
+    0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................| ................
+    0030  00 00 00 00 00 40 40 40 40 40 40 40 40 40 40 40  |.....@@@@@@@@@@@| .....           
+    0040  00 12 c4 e2 d5 d3 d6 c3 f1 40 40 40 40 40 40 40  |.........@@@@@@@| ..DSNLOC1       
+    0050  40 40 40 40 00 00 00 0d d5 d6 6d e2 e4 c3 c8 6d  |@@@@......m....m|     ....NO_SUCH_
+    0060  e3 c1 c2 d3 c5 ff                                |......          | TABLE.
+>> DSS type=1 flags=01 corr=1 len=10
+  200E RDBCMM len=4
+    0000  00 0a d0 01 00 01 00 04 20 0e                    |........ .      | ..}.......
+<< DSS type=2 flags=52 corr=1 ENDUOWRM
+    0000  00 15 d0 52 00 01 00 0f 22 0c 00 06 11 49 00 04  |...R...."....I..| ..}ê.........ñ..
+    0010  00 05 21 15 01                                   |..!..           | .....
+<< DSS type=3 flags=03 corr=1 SQLCARD
+    0000  00 0b d0 03 00 01 00 05 24 08 ff                 |........$..     | ..}........
+>> DSS type=1 flags=01 corr=1 len=10
+  200F RDBRLLBCK len=4
+    0000  00 0a d0 01 00 01 00 04 20 0f                    |........ .      | ..}.......
+<< DSS type=2 flags=52 corr=1 ENDUOWRM
+    0000  00 15 d0 52 00 01 00 0f 22 0c 00 06 11 49 00 04  |...R...."....I..| ..}ê.........ñ..
+    0010  00 05 21 15 01                                   |..!..           | .....
+<< DSS type=3 flags=03 corr=1 SQLCARD
+    0000  00 0b d0 03 00 01 00 05 24 08 ff                 |........$..     | ..}........
+=== connection 1 closed by client
+
+######## JCC TRACE
+[jcc] BEGIN TRACE_XML_CONFIGURATION_FILE
+[jcc] dsdriverConfigFile=null
+[jcc] END TRACE_XML_CONFIGURATION_FILE
+[jcc] BEGIN TRACE_DRIVER_CONFIGURATION
+[jcc] Driver: IBM Data Server Driver for JDBC and SQLJ 4.32.28
+[jcc] Compatible JRE versions: { 1.6, 1.7, 1.8 }
+[jcc] Target server licensing restrictions: { z/OS: enabled; SQLDS: enabled; iSeries: enabled; DB2 for Unix/Windows: enabled; Cloudscape: enabled; Informix: enabled }
+[jcc] License editions: { O: not found; ZS: not found; IS: not found; AS: not found; EE: not found; PE: not found }
+[jcc] Range checking enabled: true
+[jcc] Bug check level: 0xff
+[jcc] Default fetch size: 64
+[jcc] Default isolation: 2
+[jcc] Collect performance statistics: false
+[jcc] No security manager detected.
+[jcc] Access to package sun.io is permitted by security manager.
+[jcc] JDBC 1 system property jdbc.drivers = null
+[jcc] Java Runtime Environment version 21.0.13.1
+[jcc] Java Runtime Environment vendor = Ubuntu
+[jcc] Java vendor URL = https://ubuntu.com/
+[jcc] Java Virtual Machine specification version = 21
+[jcc] Java Virtual Machine specification vendor = Oracle Corporation
+[jcc] Java Virtual Machine specification name = Java Virtual Machine Specification
+[jcc] Java Virtual Machine implementation version = 21.0.13.1+2-1-24.04.1-Ubuntu
+[jcc] Java Virtual Machine implementation vendor = Ubuntu
+[jcc] Java Virtual Machine implementation name = OpenJDK 64-Bit Server VM
+[jcc] Java Runtime Environment specification version = 21
+[jcc] Java Runtime Environment specification vendor = Oracle Corporation
+[jcc] Java Runtime Environment specification name = Java Platform API Specification
+[jcc] Java class format version number = 65.0
+[jcc] Path of extension directory or directories = null
+[jcc] Operating system name = Linux
+[jcc] Operating system architecture = amd64
+[jcc] File separator ("/" on UNIX) = /
+[jcc] Path separator (":" on UNIX) = :
+[jcc] JCC outputDirectory = /tmp
+[jcc] Using global configuration settings:
+[jcc]   maxTransportObjects = 1000
+[jcc] Dumping all file properties: {  }
+[jcc] END TRACE_DRIVER_CONFIGURATION
+[jcc] BEGIN TRACE_CONNECTS
+[jcc] Attempting connection to 127.0.0.1:50233/DSNLOC1
+[jcc] Using properties: { stripTrailingZerosForDecimalNumbers=0, databaseName=DSNLOC1, apiKey=****, statementConcentrator=0, alternateGroupPortNumber=null, DBSPACETEMP=null, dateFormat=1, planName=null, memberConnectTimeout=-1, traceDirectory=null, encryptionAlgorithm=0, sysSchema=null, accountingInterval=null, password=****, pluginClassName=null, timerLevelForQueryTimeOut=0, retrieveMessagesFromServerOnGetMessage=false, enableSeamlessFailover=0, sqljCloseStmtsWithOpenResultSet=true, sessionTimeZone=null, pkList=null, xaNetworkOptimization=true, maxStatements=0, commandTimeout=0, readOnly=false, LOCKDOWN=no, sslCertLocation=null, SORTINDEX=null, monitorCollectionInterval=0, enableSysplexWLB=false, progressiveStreaming=0, extendedDiagnosticLevel=240, activateDatabase=0, sslClientHostnameValidation=OFF, currentLockTimeout=-2147483647, fullyMaterializeInputStreams=false, traceOption=0, queryTimeoutInterruptProcessingMode=1, clientProgramId=null, PDQPRIORITY=null, SQL_FROM_DBIMPORT=null, clientBidiStringType=-1, CR_LOCKBLOB=null, LOCKSSFU=null, autoCommit=true, alternateGroupServerName=null, STMT_CACHE=null, floatingPointStringFormat=0, NOSHMSG=null, clientAccountingInformation=null, monitorEnabled=0, sslTrustStoreType=null, resultSetHoldabilityForCatalogQueries=0, GCORE=null, LKNOTIFY=yes, DBPATH=., enableAlternateGroupSeamlessACR=false, plugin=null, queryDataSize=0, dateTimeMutation=false, monitorLevel=0, retryIntervalForClientReroute=-1, DBTEMP=/tmp, IFX_FLAT_UCSQ=null, decimalSeparator=0, OPTOFC=null, queryPrefetch=null, enableRowsetSupport=0, allowNextOnExhaustedResultSet=0, streamBufferSize=1048576, traceFileSize=1048576, useCachedCursor=0, enableXACleanTransaction=false, SUBQCACHESZ=10, optimizationProfileToFlush=null, useIdentityValLocalForAutoGeneratedKeys=false, maxRowsetSize=32767, currentPackageSet=null, PSORT_NPROCS=null, timestampOutputType=0, IFX_EXTDIRECTIVES=null, INFORMIXOPCACHE=null, sendDataAsIs=false, enableAlternateServerListFirstConnect=0, STMT_CACHE_DEBUG=null, sslConnection=null, sslKeyStorePassword=****, sqljAvoidTimeStampConversion=false, connectNode=-1, currentExplainSnapshot=null, pluginName=null, extendedTableInfo=0, currentSchema=null, allowUnassignedParameters=0, returnAlias=1, monitoredDataSourceName=null, clientRerouteServerListJNDIName=null, retryWithAlternativeSecurityMechanism=0, useJDBC4DataType=0, description=null, clientApplcompat=null, allowNullResultSetForExecuteQuery=0, SQLSTATS=null, useTransactionRedirect=false, currentQueryOptimization=-2147483647, downgradeHoldCursorsUnderXa=false, loginTimeout=0, decimalStringFormat=0, monitorPort=0, currentDegree=null, maxRetriesForClientReroute=-1, DBDATE=Y4MD-, queryCloseImplicit=0, enableTimeoutOnCursor=true, traceLevel=-1, driverType=4, useJDBC4ColumnNameAndLabelSemantics=0, DB_LOCALE=null, translateForBitData=0, implicitRollbackOption=0, interruptProcessingMode=1, decimalRoundingMode=-2147483647, diagLevelExceptionCode=, useJDBC41DefinitionForGetColumns=0, clientRerouteAlternatePortNumber=null, DBUPSPACE=null, keepDynamic=0, portNumber=50233, enableSeamlessFailoverErrorCodes=null, connectionCloseWithInFlightTransaction=0, enableExtendedDescribe=0, sslKeyStoreLocation=null, DELIMIDENT=false, fullyMaterializeLobData=true, enableExtendedIndicators=0, sqljEnableClassLoaderSpecificProfiles=false, enableConnectionConcentrator=false, accessToken=****, traceFileCount=2, xmlFormat=-2147483647, enableNamedParameterMarkers=0, timestampFormat=5, maxConnCachedParamBufferSize=1048576, DBMAXPROC=null, OPTCOMPIND=null, profileName=null, INFORMIXSTACKSIZE=null, traceFile=/tmp/jcc-work/out/zos-errmc-s.trace, serverName=127.0.0.1, currentLocaleLcCtype=null, clientRerouteAlternateServerName=null, clientProgramName=null, ssid=null, enableT2zosLBF=0, useRowsetCursor=true, pdqProperties=null, enableClientAffinitiesList=0, connectionTimeout=0, concurrentAccessResolution=0, monitorServerName=null, currentRefreshAge=-9223372036854775807, clientApplicationInformation=null, globalSessionVariables=null, disableClientInputDataConversion=0, dataSourceName=null, DUMPDIR=null, clientDebugInfo=null, PLOAD_LO_PATH=null, blockingReadConnectionTimeout=0, NOSORTINDEX=null, sendCharInputsUTF8=0, atomicMultiRowInsert=0, kerberosServerPrincipal=null, useClientSideLicenseFirst=0, disableTimezone=0, supportsAsynchronousXARollback=2, clientUser=null, recordTemporalHistory=0, keepAliveTimeOut=15, IFX_UPDDESC=1, jdbcCollection=null, sslKeyStoreType=null, accessTokenType=null, clientCorrelationToken=null, SLABEL=null, DBANSIWARN=false, charOutputSize=0, LIGHT_SCANS=null, sslTrustStorePassword=****, createLicenseCache=false, currentExplainMode=null, clientWorkstation=null, reportLongTypes=0, currentSQLID=null, DUMPSHMEM=null, IFX_DIRECTIVES=null, serverBidiStringType=-1, PSORT_DBTEMP=null, fullyMaterializeInputStreamsOnBatchExecution=0, currentFunctionPath=null, resultSetHoldability=0, updateCountForBatch=0, deferPrepares=true, currentMaintainedTableTypesForOptimization=null, MAXBLKEXT=-1, enableBidiLayoutTransformation=false, supportsRawDateTimeRetrieval=false, DUMPCORE=null, cursorSensitivity=0, enableT2zosLBFSPResultSets=0, enableDualTransportUsingDifferentProcess=0, timestampPrecisionReporting=0, sslVersion=null, sslCipherSuites=null, alternateGroupDatabaseName=null, currentPackagePath=null, affinityFailbackInterval=0, enableMultirowInsertSupport=true, cliSchema=null, keyUsage=0, enableT2zosCallSPBundling=0, DUMPMEM=null, traceFileAppend=false, sslTrustStoreLocation=null, includeModLevelInProductVersion=0, emulateParameterMetaDataForZCalls=0, fetchSize=-1, optimizationProfile=null, defaultIsolationLevel=2, DEBUG=null, securityMechanism=0, IFX_XASTDCOMPLIANCE_XAEND=null, maxTransportObjects=2147483647, timeFormat=1, NODEFDAC=no, user=tstuser, bidiLayoutTransformationFlag=1 }
+[jcc] END TRACE_CONNECTS
+[jcc][am] [time:2026-12-11-16:35:20.601][Thread:main][tracepoint:100]Connection com.ibm.db2.jcc.t4.b@7494e528 start time: 1797006920601
+[jcc][am] [time:2026-12-11-16:35:20.604][Thread:main][tracepoint:101]securityMechanism applied on connection object=3
+[jcc][time: 2026-12-11-16:35:20.621][Thread:main][SystemMonitor:Connection@7494e528:start] 
+[jcc][t4] [time:2026-12-11-16:35:20.665][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (false) returning: 0
+[jcc][t4] [time:2026-12-11-16:35:20.665][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:35:20.665][Thread:main][tracepoint:316]creating a socket to 127.0.0.1 at 50233
+[jcc][t4] [time:2026-12-11-16:35:20.668][Thread:main][tracepoint:100]OpenSocketAction creating socket with tcipTimeout: 0 and so_timeout: 0
+[jcc][t4] [time:2026-12-11-16:35:20.673][Thread:main][tracepoint:320]acrossAlternateGroup_=false
+[jcc][t4][time:2026-12-11-16:35:20.675][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: EXCSAT                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   00DCD041000100D6  10410091115E8482  ...A.....A...^..  ..}....O...j.;db
+[jcc][t4] 0010   F29183836D819797  93898381A3899695  ....m...........  2jcc_application
+[jcc][t4] 0020   4040D1C3C3F0F4F3  F2F0F3F0F0000000  @@..............    JCC04320300...
+[jcc][t4] 0030   0000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0040   0000000000000000  000000000060F0F0  .............`..  .............-00
+[jcc][t4] 0050   F0F1999696A34040  4040404040404040  ......@@@@@@@@@@  01root          
+[jcc][t4] 0060   4040404040404040  4040404040404040  @@@@@@@@@@@@@@@@                  
+[jcc][t4] 0070   8000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0080   0000000000000000  0000F0F1F2F84040  ..............@@  ..........0128  
+[jcc][t4] 0090   4040404040404040  404040000D116DF1  @@@@@@@@@@@...m.             ..._1
+[jcc][t4] 00A0   F2F74BF04BF04BF1  000C115AD1C3C3F0  ..K.K.K....Z....  27.0.0.1...!JCC0
+[jcc][t4] 00B0   F4F3F2F0001C1404  1403000A2407000B  ............$...  4320............
+[jcc][t4] 00C0   1C0804B8240F000C  1440000A14740008  ....$....@...t..  ......... ......
+[jcc][t4] 00D0   000C1147D8C4C2F2  61D1E5D4          ...G....a...      ....QDB2/JVM    
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: ACCSEC                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0026D00100020020  106D000611A20003  .&..... .m......  ..}......_...s..
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040                        @@@@@@                            
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.676][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.676][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:35:20.676][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.677][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: EXCSATRD            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0049D04300010043  1443000C115EC4E2  .I.C...C.C...^..  ..}..........;DS
+[jcc][t4] 0010   D5F1C4C9E2E30018  14041403000A2407  ..............$.  N1DIST..........
+[jcc][t4] 0020   000A240F00081440  0009147400080007  ..$....@...t....  ....... ........
+[jcc][t4] 0030   1147C4C2F2000811  6DC4E2D5F1000C11  .G......m.......  ..DB2..._DSN1...
+[jcc][t4] 0040   5AC4E2D5F1F2F0F1  F5                Z........         !DSN12015       
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: ACCSECRD            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0010D0030002000A  14AC000611A20003  ................  ..}..........s..
+[jcc][t4] 
+[jcc][t4][time:2026-12-11-16:35:20.680][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: SECCHK                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   003BD04100010035  106E000611A20003  .;.A...5.n......  ..}......>...s..
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040000B  11A0A3A2A3A4A285  @@@@@@..........        ....tstuse
+[jcc][t4] 0030   99000A11A15C5C5C  5C5C5C            .....\\\\\\       r...~******     
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: ACCRDB                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   00CDD001000200C7  200100162110C4E2  ........ ...!...  ..}....G......DS
+[jcc][t4] 0010   D5D3D6C3F1404040  4040404040404040  .....@@@@@@@@@@@  NLOC1           
+[jcc][t4] 0020   0006210F2407000C  112ED1C3C3F0F4F3  ..!.$...........  ..........JCC043
+[jcc][t4] 0030   F2F0007221046DD1  C3C3F0F4F3F2F0F1  ...r!.m.........  20...._JCC043201
+[jcc][t4] 0040   F2F74BF04BF04BF1  4040404040404040  ..K.K.K.@@@@@@@@  27.0.0.1        
+[jcc][t4] 0050   408482F29183836D  81979793898381A3  @......m........   db2jcc_applicat
+[jcc][t4] 0060   8996954040A3A2A3  A4A285994036D1C3  ...@@.......@6..  ion  tstuser .JC
+[jcc][t4] 0070   C3F0F4F3F2F0F1F2  F74BF04BF04BF140  .........K.K.K.@  C04320127.0.0.1 
+[jcc][t4] 0080   4040404040404040  4040404040404040  @@@@@@@@@@@@@@@@                  
+[jcc][t4] 0090   4040404040404040  4040404040404040  @@@@@@@@@@@@@@@@                  
+[jcc][t4] 00A0   40404040000D002F  D8E3C4E2D8D3C1E2  @@@@.../........      ....QTDSQLAS
+[jcc][t4] 00B0   C3001C0035000611  9C04B80006119D04  ....5...........  C...............
+[jcc][t4] 00C0   B00006119E04B800  06191304B8        .............     .............   
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.681][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.681][Thread:main][tracepoint:111]Connection isClosed: true. getApplicableTimeout (true) returning: 0
+[jcc][t4] [time:2026-12-11-16:35:20.681][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.682][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: SECCHKRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0015D0420001000F  1219000611490000  ...B.........I..  ..}.............
+[jcc][t4] 0010   000511A400                          .....             ...u.           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: ACCRDBRM            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   005DD00200020057  2201000611490000  .].....W"....I..  .)}.............
+[jcc][t4] 0010   000C112EC4E2D5F1  F2F0F1F5000D002F  .............../  ....DSN12015....
+[jcc][t4] 0020   D8E3C4E2D8D3F3F7  F000160035000611  ............5...  QTDSQL370.......
+[jcc][t4] 0030   9C00250006119DFF  FF0006119EFFFF00  ..%.............  ................
+[jcc][t4] 0040   1E2135C7C1F0F0F0  F0F0F14BC1F1F2F3  .!5........K....  ...GA000001.A123
+[jcc][t4] 0050   4BF2F6F1F2F1F1F1  F6F3F5F2F0        K............     .261211163520   
+[jcc][t4] 
+[jcc][Time:2026-12-11-16:35:20.687][Thread:main][Connection@7494e528]setGenericSpecialRegisters () called
+[jcc][Time:2026-12-11-16:35:20.687][Thread:main][Connection@7494e528]setGenericSpecialRegisters () returned null
+[jcc][Time:2026-12-11-16:35:20.687][Thread:main][Connection@7494e528]getDB2Correlator () returned GA000001.A123.261211.F1F6F3F5F2F0
+[jcc][Connection@7494e528] BEGIN TRACE_CONNECTS
+[jcc][Connection@7494e528] Successfully connected to server jdbc:db2://127.0.0.1:50233/DSNLOC1
+[jcc][Connection@7494e528] User: tstuser
+[jcc][Connection@7494e528] Database product name: DB2
+[jcc][Connection@7494e528] Database product version: DSN12015
+[jcc][Connection@7494e528] Driver name: IBM Data Server Driver for JDBC and SQLJ
+[jcc][Connection@7494e528] Driver version: 4.32.28
+[jcc][Connection@7494e528] DB2 Application Correlator: GA000001.A123.261211.F1F6F3F5F2F0.0000
+[jcc][Connection@7494e528] END TRACE_CONNECTS
+[jcc][t4]   DRDA manager levels: { SQLAM=10, AGENT=10, CMNTCPIP=8, RDB=8, SECMGR=9, XAMGR=12, SYNCPTMGR=7, RSYNCMGR=5 }
+[jcc][time: 2026-12-11-16:35:20.687][Thread:main][SystemMonitor:Connection@7494e528:stop]
+ core: 44.662562ms | inet: 0.041873ms | socket creation: 4.836859ms | server(network+server): 3.908315ms 
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.689][Thread:main][Connection@7494e528]prepareSQLJCall (dynamicExec)  (false) called
+[jcc][Time:2026-12-11-16:35:20.708][Thread:main][Connection@7494e528]prepareSQLJCall () returned com.ibm.db2.jcc.am.CallableStatement@62fdb4a6
+[jcc][Thread:main][SystemMonitor:stop] core: 19.581781ms | network: 0.0ms | server: 0.0ms 
+[jcc][Time:2026-12-11-16:35:20.708][Thread:main][CallableStatement@62fdb4a6]setString (1, 127.0.0.1) called
+[jcc][Time:2026-12-11-16:35:20.708][Thread:main][CallableStatement@62fdb4a6]setString (2, 127.0.0.1) called
+[jcc][Time:2026-12-11-16:35:20.708][Thread:main][CallableStatement@62fdb4a6]setString (3, tstuser) called
+[jcc][Time:2026-12-11-16:35:20.708][Thread:main][CallableStatement@62fdb4a6]setString (4, 043200) called
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]setString (5, null) called
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]setString (6, null) called
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]setString (7, null) called
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]registerOutParameter (7, 12) called
+[jcc][Thread:main][SystemMonitor:stop] core: 0.33703ms | network: 0.0ms | server: 0.0ms [STMT@1660794022]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]execute () called
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]stmt_bidiTransform (CALL SYSIBM.DB2CON_LIC ( ?, ?, ?, ?, ?, ?, ? ) ) called
+[jcc][Time:2026-12-11-16:35:20.709][Thread:main][CallableStatement@62fdb4a6]stmt_bidiTransform not enabled (CALL SYSIBM.DB2CON_LIC ( ?, ?, ?, ?, ?, ?, ? ) ) called
+[jcc][t4][time:2026-12-11-16:35:20.710][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: EXCSQLSTT              (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   008ED05100010088  200B00442113C4E2  ...Q.... ..D!...  ..}....h......DS
+[jcc][t4] 0010   D5D3D6C3F1404040  4040404040404040  .....@@@@@@@@@@@  NLOC1           
+[jcc][t4] 0020   C4C2F2D3C9C34040  4040404040404040  ......@@@@@@@@@@  DB2LIC          
+[jcc][t4] 0030   4040E2E8E2D3C9C3  4040404040404040  @@......@@@@@@@@    SYSLIC        
+[jcc][t4] 0040   404040404F426144  5645467700010005  @@@@OBaDVEFw....      |./.........
+[jcc][t4] 0050   2105F100052111F1  0008211400007FFF  !....!....!.....  ..1....1......".
+[jcc][t4] 0060   00062141FFFF0006  2140FFFF00052142  ..!A....!@....!B  ......... ......
+[jcc][t4] 0070   0400152138E2E8E2  C9C2D44BC4C2F2C3  ...!8......K....  .....SYSIBM.DB2C
+[jcc][t4] 0080   D6D56DD3C9C30008  1900E0000000      ..m...........    ON_LIC....\...  
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: SQLDTA                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   005FD00300010059  2412002200101876  ._.....Y$.."...v  ..}.............
+[jcc][t4] 0010   D03F7FFF3F7FFF3F  7FFF3F7FFF3F7FFF  .?..?..?..?..?..  }.".."..".."..".
+[jcc][t4] 0020   3F7FFF3F7FFF0671  E4D000010033147A  ?..?...q.....3.z  .".."...U}.....:
+[jcc][t4] 0030   000000093132372E  302E302E31000009  ....127.0.0.1...  ................
+[jcc][t4] 0040   3132372E302E302E  3100000774737475  127.0.0.1...tstu  ................
+[jcc][t4] 0050   7365720000063034  33323030FFFFFF    ser...043200...   ............... 
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.711][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.711][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.711][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: RDBUPDRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0026D05200010020  2218000611490000  .&.R... "....I..  ..}.............
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040                        @@@@@@                            
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0059D00300010053  24080000000000F0  .Y.....S$.......  ..}............0
+[jcc][t4] 0010   F0F0F0F0C4E2D5E7  D9D9C34000000000  ...........@....  0000DSNXRRC ....
+[jcc][t4] 0020   0000000000000000  0100000000000000  ................  ................
+[jcc][t4] 0030   0000000000404040  4040404040404040  .....@@@@@@@@@@@  .....           
+[jcc][t4] 0040   0012C4E2D5D3D6C3  F140404040404040  .........@@@@@@@  ..DSNLOC1       
+[jcc][t4] 0050   4040404000000000  FF                @@@@.....             .....       
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.712][Thread:main][tracepoint:14239]T4Connection.flowCommit() sendSpecialRegister : false
+[jcc][t4][time:2026-12-11-16:35:20.712][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: RDBCMM                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   000AD00100010004  200E              ........ .        ..}.......      
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.712][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.712][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.713][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: ENDUOWRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0015D0520001000F  220C000611490004  ...R...."....I..  ..}.............
+[jcc][t4] 0010   0005211501                          ..!..             .....           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   000BD00300010005  2408FF            ........$..       ..}........     
+[jcc][t4] 
+[jcc][Connection@7494e528] DB2 LUWID: GA000001.A123.261211.F1F6F3F5F2F0.0001
+[jcc][Time:2026-12-11-16:35:20.713][Thread:main][CallableStatement@62fdb4a6]execute () returned false
+[jcc][Thread:main][SystemMonitor:stop] core: 3.5932619999999997ms | network: 1.1298219999999999ms | server: 0.0ms [STMT@1660794022]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.713][Thread:main][CallableStatement@62fdb4a6]getString (7) called
+[jcc] BEGIN TRACE_DIAGNOSTICS
+[jcc][Thread:main][SQLException@221af3c0] java.sql.SQLException
+[jcc][Thread:main][SQLException@221af3c0] SQL state  = null
+[jcc][Thread:main][SQLException@221af3c0] Error code = -4472
+[jcc][Thread:main][SQLException@221af3c0] Message    = [jcc][10132][10191][4.32.28] Invalid operation: No data is retrieved for OUT parameter. ERRORCODE=-4472, SQLSTATE=null
+[jcc][Thread:main][SQLException@221af3c0] Stack trace follows
+com.ibm.db2.jcc.am.SqlException: [jcc][10132][10191][4.32.28] Invalid operation: No data is retrieved for OUT parameter. ERRORCODE=-4472, SQLSTATE=null
+[jcc] END TRACE_DIAGNOSTICS
+[jcc][Thread:main][SystemMonitor:stop] core: 10.725976ms | network: 0.0ms | server: 0.0ms [STMT@1660794022]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][CallableStatement@62fdb4a6]close () called
+[jcc][Thread:main][SystemMonitor:stop] core: 0.224682ms | network: 0.0ms | server: 0.0ms 
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][Connection@7494e528]prepareSQLJStatement (dynamicExec)  (false) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][Connection@7494e528]prepareSQLJStatement () returned com.ibm.db2.jcc.am.ld@6a472554
+[jcc][Thread:main][SystemMonitor:stop] core: 0.142319ms | network: 0.0ms | server: 0.0ms 
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (1, 127.0.0.1) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (2, 127.0.0.1) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (3, tstuser) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (4, 043200) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (5, null) called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]setString (6, null) called
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]executeUpdate () called
+[jcc][Time:2026-12-11-16:35:20.724][Thread:main][PreparedStatement@6a472554]stmt_bidiTransform (SELECT SYSTOOLS.DB2CON_LIC ( ?, ?, ?, ?, ?, ? ) FROM SYSIBM.SYSDUMMY1) called
+[jcc][Time:2026-12-11-16:35:20.725][Thread:main][PreparedStatement@6a472554]stmt_bidiTransform not enabled (SELECT SYSTOOLS.DB2CON_LIC ( ?, ?, ?, ?, ?, ? ) FROM SYSIBM.SYSDUMMY1) called
+[jcc][t4][time:2026-12-11-16:35:20.725][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: EXCSQLSTT              (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0060D0510001005A  200B00442113C4E2  .`.Q...Z ..D!...  .-}....!......DS
+[jcc][t4] 0010   D5D3D6C3F1404040  4040404040404040  .....@@@@@@@@@@@  NLOC1           
+[jcc][t4] 0020   C4C2F2D3C9C34040  4040404040404040  ......@@@@@@@@@@  DB2LIC          
+[jcc][t4] 0030   4040E2E8E2D3C9C3  4040404040404040  @@......@@@@@@@@    SYSLIC        
+[jcc][t4] 0040   404040406F413663  5745467700010005  @@@@oA6cWEFw....      ?...........
+[jcc][t4] 0050   2105F100052111F1  00081900E0000000  !....!..........  ..1....1....\...
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: SQLDTA                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   005BD04300010055  2412001F00101576  .[.C...U$......v  .$}.............
+[jcc][t4] 0010   D03F7FFF3F7FFF3F  7FFF3F7FFF3F7FFF  .?..?..?..?..?..  }.".."..".."..".
+[jcc][t4] 0020   3F7FFF0671E4D000  010032147A000000  ?...q.....2.z...  ."...U}.....:...
+[jcc][t4] 0030   093132372E302E30  2E31000009313237  .127.0.0.1...127  ................
+[jcc][t4] 0040   2E302E302E310000  0774737475736572  .0.0.1...tstuser  ................
+[jcc][t4] 0050   0000063034333230  30FFFF            ...043200..       ...........     
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: RDBCMM                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   000AD00100020004  200E              ........ .        ..}.......      
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.725][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.725][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.725][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: RDBUPDRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0026D05200010020  2218000611490000  .&.R... "....I..  ..}.............
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040                        @@@@@@                            
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0059D04300010053  24080000000000F0  .Y.C...S$.......  ..}............0
+[jcc][t4] 0010   F0F0F0F0C4E2D5E7  D9D9C34000000000  ...........@....  0000DSNXRRC ....
+[jcc][t4] 0020   0000000000000000  0100000000000000  ................  ................
+[jcc][t4] 0030   0000000000404040  4040404040404040  .....@@@@@@@@@@@  .....           
+[jcc][t4] 0040   0012C4E2D5D3D6C3  F140404040404040  .........@@@@@@@  ..DSNLOC1       
+[jcc][t4] 0050   4040404000000000  FF                @@@@.....             .....       
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: ENDUOWRM            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0015D0520002000F  220C000611490004  ...R...."....I..  ..}.............
+[jcc][t4] 0010   0005211501                          ..!..             .....           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   000BD00300020005  2408FF            ........$..       ..}........     
+[jcc][t4] 
+[jcc][Connection@7494e528] DB2 LUWID: GA000001.A123.261211.F1F6F3F5F2F0.0002
+[jcc][Time:2026-12-11-16:35:20.729][Thread:main][PreparedStatement@6a472554]executeUpdate () returned 1
+[jcc][Thread:main][SystemMonitor:stop] core: 4.999972ms | network: 0.6513979999999999ms | server: 0.0ms [STMT@1783047508]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.734][Thread:main][ResultSet@77e4c80f]next () called
+[jcc][Time:2026-12-11-16:35:20.734][Thread:main][ResultSet@77e4c80f]next () returned false
+[jcc][Thread:main][SystemMonitor:stop] core: 0.33673ms | network: 0.0ms | server: 0.0ms [STMT@1783047508]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.734][Thread:main][ResultSet@77e4c80f]getString (1) called
+[jcc] BEGIN TRACE_DIAGNOSTICS
+[jcc][Thread:main][SQLException@35fc6dc4] java.sql.SQLException
+[jcc][Thread:main][SQLException@35fc6dc4] SQL state  = 02501
+[jcc][Thread:main][SQLException@35fc6dc4] Error code = -4476
+[jcc][Thread:main][SQLException@35fc6dc4] Message    = [jcc][t4][1090][10899][4.32.28] Invalid operation to read at current cursor position. ERRORCODE=-4476, SQLSTATE=02501
+[jcc][Thread:main][SQLException@35fc6dc4] Stack trace follows
+com.ibm.db2.jcc.am.SqlException: [jcc][t4][1090][10899][4.32.28] Invalid operation to read at current cursor position. ERRORCODE=-4476, SQLSTATE=02501
+[jcc] END TRACE_DIAGNOSTICS
+[jcc][Thread:main][SystemMonitor:stop] core: 0.254594ms | network: 0.0ms | server: 0.0ms [STMT@1783047508]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.734][Thread:main][PreparedStatement@6a472554]close () called
+[jcc][Thread:main][SystemMonitor:stop] core: 0.047299999999999995ms | network: 0.0ms | server: 0.0ms 
+[jcc][t4] [time:2026-12-11-16:35:20.735][Thread:main][tracepoint:400]finalT4ConnectProcessing - bestMemberIndex_= -1 freeTransportOK = true
+[jcc][Time:2026-12-11-16:35:20.736][Thread:main][Connection@7494e528]getMetaData () returned DatabaseMetaData@3b2c72c2
+[jcc][Time:2026-12-11-16:35:20.745][Thread:main][Connection@7494e528]createStatement () called
+[jcc][Time:2026-12-11-16:35:20.746][Thread:main][Connection@7494e528]createStatement () returned Statement@1e67a849
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.746][Thread:main][Statement@1e67a849]executeQuery (SELECT * FROM NO_SUCH_TABLE) called
+[jcc][Time:2026-12-11-16:35:20.746][Thread:main][Statement@1e67a849]stmt_bidiTransform (SELECT * FROM NO_SUCH_TABLE) called
+[jcc][Time:2026-12-11-16:35:20.746][Thread:main][Statement@1e67a849]stmt_bidiTransform not enabled (SELECT * FROM NO_SUCH_TABLE) called
+[jcc][t4][time:2026-12-11-16:35:20.746][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: PRPSQLSTT              (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0060D0510001005A  200D00442113C4E2  .`.Q...Z ..D!...  .-}....!......DS
+[jcc][t4] 0010   D5D3D6C3F1404040  4040404040404040  .....@@@@@@@@@@@  NLOC1           
+[jcc][t4] 0020   D5E4D3D3C9C44040  4040404040404040  ......@@@@@@@@@@  NULLID          
+[jcc][t4] 0030   4040E2E8E2D3C8F2  F0F0404040404040  @@........@@@@@@    SYSLH200      
+[jcc][t4] 0040   404040405359534C  564C303100010005  @@@@SYSLVL01....      ...<.<......
+[jcc][t4] 0050   2116F10005214604  00081900A0000000  !....!F.........  ..1.............
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: SQLATTR                (ASCII)           (EBCDIC)
+[jcc][t4] 0000   001ED05300010018  2450000000000E46  ...S....$P.....F  ..}......&......
+[jcc][t4] 0010   4F52205245414420  4F4E4C5920FF      OR READ ONLY .    |.......|+<...  
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: SQLSTT                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   002BD04300010025  2414000000001B53  .+.C...%$......S  ..}.............
+[jcc][t4] 0010   454C454354202A20  46524F4D204E4F5F  ELECT * FROM NO_  .<........|(.+|.
+[jcc][t4] 0020   535543485F544142  4C45FF            SUCH_TABLE.       ........<..     
+[jcc][t4] 
+[jcc][t4]        SEND BUFFER: OPNQRY                 (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0091D0010002008B  200C00442113C4E2  ........ ..D!...  .j}...........DS
+[jcc][t4] 0010   D5D3D6C3F1404040  4040404040404040  .....@@@@@@@@@@@  NLOC1           
+[jcc][t4] 0020   D5E4D3D3C9C44040  4040404040404040  ......@@@@@@@@@@  NULLID          
+[jcc][t4] 0030   4040E2E8E2D3C8F2  F0F0404040404040  @@........@@@@@@    SYSLH200      
+[jcc][t4] 0040   404040405359534C  564C303100010008  @@@@SYSLVL01....      ...<.<......
+[jcc][t4] 0050   211400007FFF0005  215D0100081900E0  !.......!]......  ...."....).....\
+[jcc][t4] 0060   0000000005214703  0005214BF1000C21  .....!G...!K...!  ............1...
+[jcc][t4] 0070   3700000000001000  00000C2136000000  7..........!6...  ................
+[jcc][t4] 0080   0000003000000C21  340000000000A000  ...0...!4.......  ................
+[jcc][t4] 0090   00                                  .                 .               
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.746][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.746][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.747][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0066D04300010060  240800FFFFFF34F4  .f.C...`$.....4.  ..}....-.......4
+[jcc][t4] 0010   F2F7F0F4C4E2D5E7  D9D9C34000000000  ...........@....  2704DSNXRRC ....
+[jcc][t4] 0020   0000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0030   0000000000404040  4040404040404040  .....@@@@@@@@@@@  .....           
+[jcc][t4] 0040   0012C4E2D5D3D6C3  F140404040404040  .........@@@@@@@  ..DSNLOC1       
+[jcc][t4] 0050   404040400000000D  D5D66DE2E4C3C86D  @@@@......m....m      ....NO_SUCH_
+[jcc][t4] 0060   E3C1C2D3C5FF                        ......            TABLE.          
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: OPNQFLRM            (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0026D05200020020  2212000611490008  .&.R... "....I..  ..}.............
+[jcc][t4] 0010   00162110C4E2D5D3  D6C3F14040404040  ..!........@@@@@  ....DSNLOC1     
+[jcc][t4] 0020   404040404040                        @@@@@@                            
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   0066D00300020060  240800FFFFFF34F4  .f.....`$.....4.  ..}....-.......4
+[jcc][t4] 0010   F2F7F0F4C4E2D5E7  D9D9C34000000000  ...........@....  2704DSNXRRC ....
+[jcc][t4] 0020   0000000000000000  0000000000000000  ................  ................
+[jcc][t4] 0030   0000000000404040  4040404040404040  .....@@@@@@@@@@@  .....           
+[jcc][t4] 0040   0012C4E2D5D3D6C3  F140404040404040  .........@@@@@@@  ..DSNLOC1       
+[jcc][t4] 0050   404040400000000D  D5D66DE2E4C3C86D  @@@@......m....m      ....NO_SUCH_
+[jcc][t4] 0060   E3C1C2D3C5FF                        ......            TABLE.          
+[jcc][t4] 
+[jcc] BEGIN TRACE_DIAGNOSTICS
+[jcc][Thread:main][SQLException@157632c9] java.sql.SQLException
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] DB2 SQLCA from server
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlCode        = -204
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlErrd        = { 0, 0, 0, 0, 0, 0 }
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlErrmc       = NO_SUCH_TABLE
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlErrmcTokens = { NO_SUCH_TABLE }
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlErrp        = DSNXRRC 
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlState       = 42704
+[jcc][Thread:main][SQLException@157632c9][Sqlca@6ee12bac] SqlWarn        =            
+[jcc][Thread:main][SQLException@157632c9] SQL state  = 42704
+[jcc][Thread:main][SQLException@157632c9] Error code = -204
+[jcc][Thread:main][SQLException@157632c9] Tokens     = NO_SUCH_TABLE
+[jcc][Thread:main][SQLException@157632c9] Stack trace follows
+com.ibm.db2.jcc.am.SqlSyntaxErrorException: DB2 SQL Error: SQLCODE=-204, SQLSTATE=42704, SQLERRMC=NO_SUCH_TABLE, DRIVER=4.32.28
+[jcc] END TRACE_DIAGNOSTICS
+[jcc] BEGIN TRACE_DIAGNOSTICS
+[jcc][Thread:main][SQLException@55040f2f] java.sql.SQLException
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] DB2 SQLCA from server
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlCode        = -204
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlErrd        = { 0, 0, 0, 0, 0, 0 }
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlErrmc       = NO_SUCH_TABLE
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlErrmcTokens = { NO_SUCH_TABLE }
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlErrp        = DSNXRRC 
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlState       = 42704
+[jcc][Thread:main][SQLException@55040f2f][Sqlca@64c87930] SqlWarn        =            
+[jcc][Thread:main][SQLException@55040f2f] SQL state  = 42704
+[jcc][Thread:main][SQLException@55040f2f] Error code = -204
+[jcc][Thread:main][SQLException@55040f2f] Tokens     = NO_SUCH_TABLE
+[jcc][Thread:main][SQLException@55040f2f] Stack trace follows
+com.ibm.db2.jcc.am.SqlSyntaxErrorException: DB2 SQL Error: SQLCODE=-204, SQLSTATE=42704, SQLERRMC=NO_SUCH_TABLE, DRIVER=4.32.28
+[jcc] END TRACE_DIAGNOSTICS
+[jcc][t4] [time:2026-12-11-16:35:20.748][Thread:main][tracepoint:14239]T4Connection.flowCommit() sendSpecialRegister : false
+[jcc][t4][time:2026-12-11-16:35:20.748][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: RDBCMM                 (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   000AD00100010004  200E              ........ .        ..}.......      
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.748][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.748][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.749][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: ENDUOWRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0015D0520001000F  220C000611490004  ...R...."....I..  ..}.............
+[jcc][t4] 0010   0005211501                          ..!..             .....           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   000BD00300010005  2408FF            ........$..       ..}........     
+[jcc][t4] 
+[jcc][Connection@7494e528] DB2 LUWID: GA000001.A123.261211.F1F6F3F5F2F0.0003
+[jcc][Thread:main][SystemMonitor:stop] core: 3.3770279999999997ms | network: 1.4966549999999998ms | server: 0.0ms [STMT@510109769]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.749][Thread:main][Statement@1e67a849]close () called
+[jcc][Thread:main][SystemMonitor:stop] core: 0.065665ms | network: 0.0ms | server: 0.0ms [STMT@510109769]
+[jcc][Thread:main][SystemMonitor:start] 
+[jcc][Time:2026-12-11-16:35:20.758][Thread:main][Connection@7494e528]rollback () called
+[jcc][t4][time:2026-12-11-16:35:20.758][Thread:main][tracepoint:1][Request.flush]
+[jcc][t4]        SEND BUFFER: RDBRLLBCK              (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   000AD00100010004  200F              ........ .        ..}.......      
+[jcc][t4] 
+[jcc][t4] [time:2026-12-11-16:35:20.759][Thread:main][tracepoint:101]Request flushed.
+[jcc][t4] [time:2026-12-11-16:35:20.759][Thread:main][tracepoint:102]Reply to be filled.
+[jcc][t4][time:2026-12-11-16:35:20.759][Thread:main][tracepoint:2][Reply.fill]
+[jcc][t4]        RECEIVE BUFFER: ENDUOWRM            (ASCII)           (EBCDIC)
+[jcc][t4]        0 1 2 3 4 5 6 7   8 9 A B C D E F   0123456789ABCDEF  0123456789ABCDEF
+[jcc][t4] 0000   0015D0520001000F  220C000611490004  ...R...."....I..  ..}.............
+[jcc][t4] 0010   0005211501                          ..!..             .....           
+[jcc][t4] 
+[jcc][t4]        RECEIVE BUFFER: SQLCARD             (ASCII)           (EBCDIC)
+[jcc][t4] 0000   000BD00300010005  2408FF            ........$..       ..}........     
+[jcc][t4] 
+[jcc][Connection@7494e528] DB2 LUWID: GA000001.A123.261211.F1F6F3F5F2F0.0004
+[jcc][Time:2026-12-11-16:35:20.759][Thread:main][Connection@7494e528]rollback () returned null
+[jcc][Thread:main][SystemMonitor:stop] core: 1.6029829999999998ms | network: 1.015674ms | server: 0.0ms 
+[jcc][Time:2026-12-11-16:35:20.759][Thread:main][Connection@7494e528]close () called
+[jcc][Connection@7494e528] DB2 LUWID: GA000001.A123.261211.F1F6F3F5F2F0.0005
+[jcc][t4] [time:2026-12-11-16:35:20.759][Thread:main][tracepoint:350] [t4connection* - decrTranCount Enter] [com.ibm.db2.jcc.t4.b@7494e528] transportIncrementLatch_ - false
+[jcc][t4] [time:2026-12-11-16:35:20.759][Thread:main][tracepoint:350] [t4connection* - decrTranCount Exit] [com.ibm.db2.jcc.t4.b@7494e528] transportIncrementLatch_ - false
+[jcc][t4] [time:2026-12-11-16:35:20.759][Thread:main][tracepoint:202] closing non-pooled Transport:
