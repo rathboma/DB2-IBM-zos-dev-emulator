@@ -30,6 +30,12 @@ function openFailed(conn: Connection, err: unknown): ReplyItem[] {
   ]
 }
 
+/**
+ * Cursors in the CLI/JDBC packages SYSxHxyy are declared WITH HOLD (they
+ * stay open across COMMIT); SYSxNxyy ones are not.
+ */
+const heldPackage = (id: string) => /^SYS[SL]H/.test(id)
+
 const signed16 = (b: Buffer | undefined) => (b && b.length === 2 ? b.readInt16BE() : undefined)
 
 /**
@@ -57,7 +63,7 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
       next: 0,
       carry: Buffer.alloc(0),
       fixedRow,
-      hold: false,
+      hold: heldPackage(ref.packageId),
       blockSize: blockSizeOf(readUnsigned(cmd.params.get(CP.QRYBLKSZ))),
       maxExtra: signed16(cmd.params.get(CP.MAXBLKEXT)) ?? 0,
     }

@@ -41,14 +41,16 @@ export function nextBlocks(q: OpenQuery, ctx: RowContext, rowset?: number): Buff
     return rows.length ? [Buffer.concat(rows)] : []
   }
   const limit = 1 + (q.maxExtra < 0 ? MAX_EXTRA : Math.min(q.maxExtra, MAX_EXTRA))
+  // A query block is the whole OBJDSS: DSS header, DDM header, then data.
+  const room = q.blockSize - (q.blockSize > 0x7fff ? 14 : 10)
   const blocks: Buffer[] = []
   while (blocks.length < limit && !finished(q)) {
     let block = q.carry
-    while (block.length < q.blockSize && q.next < q.rows.length) {
+    while (block.length < room && q.next < q.rows.length) {
       block = Buffer.concat([block, encodeRow(q.rows[q.next++]!, q.fields, ctx)])
     }
-    q.carry = block.subarray(q.blockSize)
-    blocks.push(block.subarray(0, q.blockSize))
+    q.carry = block.subarray(room)
+    blocks.push(block.subarray(0, room))
   }
   return blocks
 }

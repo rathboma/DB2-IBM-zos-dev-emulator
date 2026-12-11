@@ -8,8 +8,8 @@ export interface DdmObject {
 
 /**
  * Read the DDM objects in `data` (LL CP data ...). A length with the high
- * bit set is the DDM extended-length form: the low bits give how many bytes
- * after the code point hold the real data length.
+ * bit set is the DDM extended-length form: the low bits give the header
+ * size, 4 plus the bytes after the code point that hold the data length.
  */
 export function readObjects(data: Buffer): DdmObject[] {
   const out: DdmObject[] = []
@@ -19,7 +19,7 @@ export function readObjects(data: Buffer): DdmObject[] {
     const ll = data.readUInt16BE(pos)
     const codePoint = data.readUInt16BE(pos + 2)
     if (ll & 0x8000) {
-      const extra = ll & 0x7fff
+      const extra = (ll & 0x7fff) - 4
       if (extra < 1 || extra > 8 || pos + 4 + extra > data.length) {
         throw new ProtocolViolation(`bad DDM extended length ${extra}`, pos)
       }
@@ -45,7 +45,7 @@ export function paramMap(data: Buffer): Map<number, Buffer> {
   return map
 }
 
-/** Encode one DDM object, with the extended length form above 32763 bytes. */
+/** Encode one DDM object, with the extended length form (X'8008', 4-byte length) above 32763 bytes. */
 export function ddm(codePoint: number, ...parts: (Buffer | Uint8Array)[]): Buffer {
   const body = Buffer.concat(parts)
   if (body.length + 4 <= 0x7fff) {
@@ -54,10 +54,10 @@ export function ddm(codePoint: number, ...parts: (Buffer | Uint8Array)[]): Buffe
     head.writeUInt16BE(codePoint, 2)
     return Buffer.concat([head, body])
   }
-  const head = Buffer.alloc(12)
+  const head = Buffer.alloc(8)
   head.writeUInt16BE(0x8008, 0)
   head.writeUInt16BE(codePoint, 2)
-  head.writeBigUInt64BE(BigInt(body.length), 4)
+  head.writeUInt32BE(body.length, 4)
   return Buffer.concat([head, body])
 }
 

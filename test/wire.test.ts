@@ -63,3 +63,13 @@ describe('DRDA handshake', () => {
     expect(params.get(CP.SECCHKCD)![0]).toBe(1)
   })
 })
+
+describe('DDM extended lengths', () => {
+  it('writes and reads X8008 objects with a 4-byte length', async () => {
+    const { ddm: build, readObjects: read } = await import('../src/wire/ddm')
+    const big = build(CP.QRYDTA, Buffer.alloc(40000, 7))
+    expect(big.readUInt16BE(0)).toBe(0x8008)
+    expect(big.readUInt32BE(4)).toBe(40000)
+    expect(read(big)[0]!.data.length).toBe(40000)
+  })
+})

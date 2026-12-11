@@ -98,7 +98,9 @@ function selectItems(tokens: Token[]): Token[][] | undefined {
     }
   }
   const first = isWord(tokens[start + 1], 'DISTINCT', 'ALL') ? start + 2 : start + 1
-  return splitTopLevel(tokens, first, end)
+  const items = splitTopLevel(tokens, first, end)
+  // `*` and `T.*` stand for several columns, so items no longer line up with columns.
+  return items.some((i) => i.at(-1)?.text === '*') ? undefined : items
 }
 
 const hasAlias = (item: Token[]) =>
