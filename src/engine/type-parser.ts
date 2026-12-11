@@ -1,4 +1,4 @@
-import { timestampLength } from '../codec/datetime'
+import { timestampLength, timestampTzLength } from '../codec/datetime'
 import { isWord } from './lexer'
 import type { Token } from './lexer'
 import { SqlError } from './sql-error'
@@ -78,8 +78,22 @@ export function parseType(
     case 'TIMESTAMP': {
       const [scale = 6] = p.args()
       if (scale > 12) throw invalid(word)
-      if (isWord(tokens[p.pos], 'WITH')) throw unsupported('TIMESTAMP WITH TIME ZONE')
-      type = t('TIMESTAMP', SqlType.TIMESTAMP, timestampLength(scale), { scale })
+      if (p.optional('WITH')) {
+        if (!p.optional('TIME') || !p.optional('ZONE')) throw invalid('WITH')
+        type = t('TIMESTAMP WITH TIME ZONE', SqlType.TIMESTAMP_TZ, timestampTzLength(scale), {
+          scale,
+        })
+      } else {
+        if (p.optional('WITHOUT') && !(p.optional('TIME') && p.optional('ZONE')))
+          throw invalid('WITHOUT')
+        type = t('TIMESTAMP', SqlType.TIMESTAMP, timestampLength(scale), { scale })
+      }
+      break
+    }
+    case 'DECFLOAT': {
+      const [digits = 34] = p.args()
+      if (digits !== 16 && digits !== 34) throw invalid(word)
+      type = t('DECFLOAT', SqlType.DECFLOAT, digits === 16 ? 8 : 16, { precision: digits })
       break
     }
     case 'ROWID':

@@ -1,4 +1,6 @@
+import { decodeDecfloat } from '../codec/decfloat'
 import { decodeHexFloat, decodePacked } from '../codec/numbers'
+import { DRDA_TIMESTAMP_TZ } from '../reply/columns'
 import { getCodec } from '../codec/ccsid'
 import type { CcsidSet } from '../config'
 import { SqlError } from '../engine/sql-error'
@@ -101,6 +103,7 @@ function readValue(r: Reader, f: Field, fmt: ClientFormat): unknown {
   const type = f.type & ~1
   const le = fmt.littleEndian
   const text = (ccsid: number, bytes: Buffer) => getCodec(ccsid).decode(bytes)
+  if (type === DRDA_TIMESTAMP_TZ) return text(fmt.ccsids.sbcs, r.take(f.length)).trim()
   switch (type) {
     case 0x02:
       return BigInt(le ? r.take(4).readInt32LE() : r.take(4).readInt32BE())
@@ -115,6 +118,8 @@ function readValue(r: Reader, f: Field, fmt: ClientFormat): unknown {
       if (f.length === 4) return le ? b.readFloatLE() : b.readFloatBE()
       return le ? b.readDoubleLE() : b.readDoubleBE()
     }
+    case 0xba:
+      return decodeDecfloat(r.take(f.length), 0, f.length)
     case 0x0e:
       return decodePacked(r.take(Math.floor((f.length >> 8) / 2) + 1), f.length & 0xff)
     case 0x20:

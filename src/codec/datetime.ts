@@ -65,5 +65,29 @@ export function formatTime(stored: string, format: DateTimeFormat): string {
 /** Bytes of a TIMESTAMP(scale) string: 19, or 20 + scale. */
 export const timestampLength = (scale: number) => (scale === 0 ? 19 : 20 + scale)
 
+/** Bytes of a TIMESTAMP(scale) WITH TIME ZONE string: the timestamp and `+hh:mm`. */
+export const timestampTzLength = (scale: number) => timestampLength(scale) + 6
+
+/**
+ * Canonical TIMESTAMP WITH TIME ZONE: `yyyy-mm-dd-hh.mm.ss.ffffff+hh:mm`.
+ * Accepts `Z`, `+hh:mm`, `+hhmm` or `+hh` after the timestamp, with or
+ * without a space; with no zone, the implicit time zone (UTC here, as
+ * the emulator's IMPLICIT_TIMEZONE is +00:00).
+ */
+export function normalizeTimestampTz(text: string, scale = 6): string {
+  const t = text.trim()
+  const m = /\s*(?:(Z)|([-+])(\d{1,2})(?::?(\d{2}))?)$/i.exec(t)
+  const zoneStart = m && /\d[.:]\d{2}[.:]\d{2}/.test(t.slice(0, m.index)) ? m.index : t.length
+  let zone = '+00:00'
+  if (m && zoneStart < t.length && !m[1]) {
+    const hours = Number(m[3])
+    const minutes = Number(m[4] ?? 0)
+    if (hours > 14 || minutes > 59 || (hours === 14 && minutes > 0))
+      throw new RangeError(`invalid time zone: ${text}`)
+    zone = `${m[2]}${pad(hours)}:${pad(minutes)}`
+  }
+  return normalizeTimestamp(t.slice(0, zoneStart), scale) + zone
+}
+
 /** Fraction digits of a TIMESTAMP from its described length. */
 export const timestampScale = (length: number) => (length <= 19 ? 0 : length - 20)

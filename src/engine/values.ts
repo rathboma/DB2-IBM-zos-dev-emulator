@@ -1,4 +1,10 @@
-import { normalizeDate, normalizeTime, normalizeTimestamp } from '../codec/datetime'
+import { decodeDecfloat, encodeDecfloat } from '../codec/decfloat'
+import {
+  normalizeDate,
+  normalizeTime,
+  normalizeTimestamp,
+  normalizeTimestampTz,
+} from '../codec/datetime'
 import { formatDecimal } from '../codec/numbers'
 import { SqlError } from './sql-error'
 import { SqlType } from './types'
@@ -24,8 +30,12 @@ export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
         return normalizeTime(String(v))
       case SqlType.TIMESTAMP:
         return normalizeTimestamp(String(v), t.scale)
+      case SqlType.TIMESTAMP_TZ:
+        return normalizeTimestampTz(String(v), t.scale)
       case SqlType.DECIMAL:
         return formatDecimal(v, t.scale)
+      case SqlType.DECFLOAT:
+        return canonicalDecfloat(v, t.length as 8 | 16)
       case SqlType.SMALLINT:
       case SqlType.INTEGER:
       case SqlType.BIGINT:
@@ -39,8 +49,21 @@ export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
     }
   } catch (err) {
     if (err instanceof SqlError) throw err
+    if (t.sqlType === SqlType.DECFLOAT) {
+      if (err instanceof RangeError) throw new SqlError(-406, '22003', [])
+      throw new SqlError(-420, '22018', [String(v).slice(0, 30), 'DECFLOAT'])
+    }
     throw new SqlError(-180, '22007', [t.name, String(v).slice(0, 30)])
   }
+}
+
+/**
+ * DECFLOAT is stored as its exact scientific string, rounded to the column's
+ * precision. SQLite sees text, so arithmetic on it is SQLite's, not decimal.
+ */
+function canonicalDecfloat(v: unknown, size: 8 | 16): string {
+  const value = typeof v === 'string' ? v : typeof v === 'number' ? v : String(v)
+  return decodeDecfloat(encodeDecfloat(value, size), 0, size)
 }
 
 function plain(v: unknown): SqliteValue {
@@ -61,6 +84,10 @@ export function fromStored(t: Db2Type, v: unknown): unknown {
       return Number(v)
     case SqlType.DECIMAL:
       return formatDecimal(typeof v === 'bigint' ? v.toString() : v, t.scale)
+    case SqlType.DECFLOAT:
+      return canonicalDecfloat(typeof v === 'bigint' ? v.toString() : v, t.length as 8 | 16)
+    case SqlType.TIMESTAMP_TZ:
+      return normalizeTimestampTz(String(v), t.scale)
     case SqlType.BINARY:
     case SqlType.VARBINARY:
     case SqlType.ROWID:

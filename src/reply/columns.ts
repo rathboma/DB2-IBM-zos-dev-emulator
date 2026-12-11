@@ -2,6 +2,14 @@ import type { CcsidSet } from '../config'
 import { SqlType } from '../engine/types'
 import type { Db2Type } from '../engine/types'
 
+/**
+ * DRDA type for TIMESTAMP WITH TIME ZONE. No public DRDA document names one
+ * (the Open Group's DRDA V4 predates the type), so this is a guess, carried
+ * as a fixed-length SBCS string `yyyy-mm-dd-hh.mm.ss.ffffff+hh:mm`.
+ * See research/official-docs.md.
+ */
+export const DRDA_TIMESTAMP_TZ = 0xb2
+
 /** How a column travels in QRYDSC/QRYDTA, and what SQLDARD says about it. */
 export interface WireField {
   /** DRDA type code (FD:OCA), nullable variant included. */
@@ -55,6 +63,10 @@ export function wireField(
       return field(0x22, 8, session.sbcs)
     case SqlType.TIMESTAMP:
       return field(0x24, t.length, session.sbcs)
+    case SqlType.TIMESTAMP_TZ:
+      return field(DRDA_TIMESTAMP_TZ, t.length, session.sbcs)
+    case SqlType.DECFLOAT:
+      return field(0xba, t.length)
     case SqlType.BINARY:
       return field(0xc0, t.length)
     case SqlType.VARBINARY:

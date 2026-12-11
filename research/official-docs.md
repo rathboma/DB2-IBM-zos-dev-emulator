@@ -357,6 +357,12 @@ expose, because real subsystems differ.
   | DATE / TIME / TIMESTAMP | 384 / 388 / 392 | XML | 988 |
   | TIMESTAMP WITH TIME ZONE | 2448 | | |
 
+  The DRDA (FD:OCA) type code for TIMESTAMP WITH TIME ZONE is not in the Open Group
+  DRDA V4 standard, Apache Derby's DRDAConstants, or dsnudk10 (Db2 10). The emulator
+  uses X'B2' (Guess) and sends the value as a fixed-length SBCS string in the form
+  above. A JCC black-box check was tried but JCC could not read results from the
+  emulator posing as LUW, so the code is unconfirmed.
+
   Nullable = +1. DATE/TIME/TIMESTAMP, XML and TIMESTAMP WITH TIME ZONE codes are
   standard Db2 values, not on that page.
 - XML results: XMLSEE, UTF-8 only.
