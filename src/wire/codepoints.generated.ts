@@ -1,7 +1,7 @@
 // DDM code points (Open Group DDM, C116), cross-checked with Apache Derby and
 // Wireshark's DRDA dissector. Values only; generated from rathboma/db2-node's table.
 export const CP = {
-  // LOB progressive references (DRDA level 7), as db2-js names them.
+  // LOB progressive references (DRDA level 7), as better-db2 names them.
   GETNXTCHK: 0x2015,
   ENDDTARM: 0x2214,
   GETNXTOPT: 0x214d,

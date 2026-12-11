@@ -12,7 +12,7 @@ export interface Emulator {
   config: ServerConfig
   /** The shared SQL engine, for seeding data in tests. */
   database: Database
-  /** A connection string in the CLI keyword form db2-js accepts. */
+  /** A connection string in the CLI keyword form better-db2 accepts. */
   connectionString(user?: string, password?: string): string
   close(): Promise<void>
 }
