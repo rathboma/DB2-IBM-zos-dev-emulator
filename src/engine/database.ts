@@ -5,6 +5,7 @@ import type { TableDef } from './catalog'
 import { createTable, dropTable } from './ddl'
 import { describeColumns, describeParams } from './describe'
 import type { ResultColumn } from './describe'
+import { sqliteCasts } from './casts'
 import { isWord, tokenize, untokenize } from './lexer'
 import type { Token } from './lexer'
 import { fromSqlite, SqlError } from './sql-error'
@@ -90,7 +91,7 @@ export class Database {
 
   private prepareQuery(sql: string, tokens: Token[], session: EngineSession): Prepared {
     const t = translate(tokens, this.catalog, session.schema(), session.registers())
-    const stmt = this.sqlite(untokenize(t.tokens))
+    const stmt = this.sqlite(untokenize(sqliteCasts(t.tokens)))
     const paramCount = tokens.filter((x) => x.kind === 'param').length
     const columns = describeColumns(stmt, t.tokens, this.catalog, paramCount)
     const params = describeParams(t.tokens, this.tablesIn(t.tokens))
@@ -121,7 +122,7 @@ export class Database {
     const t = translate(tokens, this.catalog, session.schema(), session.registers())
     const tables = this.tablesIn(t.tokens)
     if (tables.some((d) => d.system)) throw new SqlError(-151, '42808', [tables[0]!.name])
-    const stmt = this.sqlite(untokenize(insertColumns(t.tokens, tables[0])))
+    const stmt = this.sqlite(untokenize(sqliteCasts(insertColumns(t.tokens, tables[0]))))
     const params = describeParams(t.tokens, tables)
     return {
       kind: 'dml',

@@ -56,6 +56,9 @@ describe('data types', () => {
       expect(() => run('INSERT INTO DF (A) VALUES (?)', ['abc'])).toThrow(
         expect.objectContaining({ sqlcode: -420 }),
       )
+      // A literal is stored as written and checked on the way out.
+      run("INSERT INTO DF (A) VALUES ('abc')")
+      expect(() => run('SELECT A FROM DF')).toThrow(expect.objectContaining({ sqlcode: -420 }))
       expect(() => run('CREATE TABLE DF2 (A DECFLOAT(20))')).toThrow(
         expect.objectContaining({ sqlcode: -604 }),
       )
@@ -79,6 +82,26 @@ describe('data types', () => {
     })
   })
 
+  it('casts to DECFLOAT and timestamps without SQLite numeric affinity', () => {
+    db = new Database()
+    const { rows } = run(
+      "SELECT CAST('1234567890123456789012345678901234' AS DECFLOAT(34)), CAST('1.500' AS DECFLOAT), " +
+        "CAST('2024-01-01 10:00:00+05:00' AS TIMESTAMP WITH TIME ZONE), " +
+        "CAST('2024-01-01-10.00.00' AS TIMESTAMP) FROM SYSIBM.SYSDUMMY1",
+    )
+    expect(rows).toEqual([
+      [
+        '1234567890123456789012345678901234',
+        '1.500',
+        '2024-01-01-10.00.00.000000+05:00',
+        '2024-01-01-10.00.00.000000',
+      ],
+    ])
+    expect(() => run("SELECT CAST('x' AS TIMESTAMP) FROM SYSIBM.SYSDUMMY1")).toThrow(
+      expect.objectContaining({ sqlcode: -180 }),
+    )
+  })
+
   describe('TIMESTAMP WITH TIME ZONE', () => {
     it('normalizes the string forms clients send', () => {
       expect(normalizeTimestampTz('2024-02-29-13.45.30.123456+05:30')).toBe(
@@ -90,6 +113,8 @@ describe('data types', () => {
       expect(normalizeTimestampTz('2024-02-29 13:45:30 -0800', 0)).toBe('2024-02-29-13.45.30-08:00')
       expect(normalizeTimestampTz('2024-02-29-13.45.30')).toBe('2024-02-29-13.45.30.000000+00:00')
       expect(() => normalizeTimestampTz('2024-02-29-13.45.30+15:00')).toThrow(RangeError)
+      expect(() => normalizeTimestampTz('2024-02-29-13.45.30+05:30garbage')).toThrow(RangeError)
+      expect(() => normalizeTimestampTz('2024-02-29')).toThrow(RangeError)
     })
 
     it('creates columns, stores values and describes them as SQLTYPE 2448', () => {
@@ -115,6 +140,30 @@ describe('data types', () => {
         ['TIMESTZ'],
         ['TIMESTZ'],
         ['TIMESTMP'],
+      ])
+    })
+
+    it('orders by instant, and reads literals in their own zone', () => {
+      db = new Database()
+      run('CREATE TABLE TZO (ID INT, T TIMESTAMP(0) WITH TIME ZONE)')
+      for (const [id, t] of [
+        [1, '2024-01-01-10.00.00+05:00'],
+        [2, '2024-01-01-06.00.00+00:00'],
+        [3, '2024-01-01-05.30.00-01:00'],
+        [4, '2023-12-31-23.30.00-09:00'],
+      ] as const)
+        run('INSERT INTO TZO VALUES (?, ?)', [id, t])
+      run("INSERT INTO TZO VALUES (5, '2024-01-01-12.00.00+01:00')")
+      expect(run('SELECT ID FROM TZO WHERE ID < 5 ORDER BY T').rows).toEqual([
+        [1n],
+        [2n],
+        [3n],
+        [4n],
+      ])
+      expect(run('SELECT T FROM TZO WHERE ID IN (1, 4, 5) ORDER BY ID').rows).toEqual([
+        ['2024-01-01-10.00.00+05:00'],
+        ['2023-12-31-23.30.00-09:00'],
+        ['2024-01-01-12.00.00+01:00'],
       ])
     })
 

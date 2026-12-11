@@ -4,6 +4,8 @@ import {
   normalizeTime,
   normalizeTimestamp,
   normalizeTimestampTz,
+  shiftTimestamp,
+  zoneMinutes,
 } from '../codec/datetime'
 import { formatDecimal } from '../codec/numbers'
 import { SqlError } from './sql-error'
@@ -31,7 +33,7 @@ export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
       case SqlType.TIMESTAMP:
         return normalizeTimestamp(String(v), t.scale)
       case SqlType.TIMESTAMP_TZ:
-        return normalizeTimestampTz(String(v), t.scale)
+        return storedTimestampTz(String(v), t.scale)
       case SqlType.DECIMAL:
         return formatDecimal(v, t.scale)
       case SqlType.DECFLOAT:
@@ -58,6 +60,17 @@ export function toStored(t: Db2Type | undefined, v: unknown): SqliteValue {
 }
 
 /**
+ * TIMESTAMP WITH TIME ZONE is stored with its timestamp moved to UTC and its
+ * own zone kept after a `Z` (`2024-02-29-08.15.30.000000Z+05:30` for
+ * 13:45:30 +05:30), so text order is time order. `fromStored` moves it back.
+ */
+function storedTimestampTz(text: string, scale: number): string {
+  const canonical = normalizeTimestampTz(text, scale)
+  const zone = canonical.slice(-6)
+  return `${shiftTimestamp(canonical.slice(0, -6), -zoneMinutes(canonical))}Z${zone}`
+}
+
+/**
  * DECFLOAT is stored as its exact scientific string, rounded to the column's
  * precision. SQLite sees text, so arithmetic on it is SQLite's, not decimal.
  */
@@ -72,8 +85,23 @@ function plain(v: unknown): SqliteValue {
   return String(v)
 }
 
-/** Convert a stored value to the JS value the wire encoder expects for type `t`. */
+/**
+ * Convert a stored value to the JS value the wire encoder expects for type
+ * `t`. A value SQL put in unchecked (a literal in INSERT, a CAST) that does
+ * not fit the type fails here, with the SQLCODE Db2 gives on the way in.
+ */
 export function fromStored(t: Db2Type, v: unknown): unknown {
+  try {
+    return readStored(t, v)
+  } catch (err) {
+    if (err instanceof SqlError) throw err
+    if (t.sqlType === SqlType.DECFLOAT || t.sqlType === SqlType.DECIMAL)
+      throw new SqlError(-420, '22018', [String(v).slice(0, 30), t.name])
+    throw new SqlError(-180, '22007', [t.name, String(v).slice(0, 30)])
+  }
+}
+
+function readStored(t: Db2Type, v: unknown): unknown {
   if (v === null || v === undefined) return null
   switch (t.sqlType) {
     case SqlType.SMALLINT:
@@ -86,8 +114,16 @@ export function fromStored(t: Db2Type, v: unknown): unknown {
       return formatDecimal(typeof v === 'bigint' ? v.toString() : v, t.scale)
     case SqlType.DECFLOAT:
       return canonicalDecfloat(typeof v === 'bigint' ? v.toString() : v, t.length as 8 | 16)
-    case SqlType.TIMESTAMP_TZ:
-      return normalizeTimestampTz(String(v), t.scale)
+    case SqlType.TIMESTAMP_TZ: {
+      // Stored in UTC with the zone after it; a literal arrives in its own zone.
+      const stored = String(v)
+      const utc = /^(.*)Z([-+]\d{2}:\d{2})$/.exec(stored)
+      if (!utc) return normalizeTimestampTz(stored, t.scale)
+      const canonical = normalizeTimestampTz(utc[1]! + utc[2]!, t.scale)
+      return shiftTimestamp(canonical.slice(0, -6), zoneMinutes(canonical)) + utc[2]!
+    }
+    case SqlType.TIMESTAMP:
+      return normalizeTimestamp(String(v), t.scale)
     case SqlType.BINARY:
     case SqlType.VARBINARY:
     case SqlType.ROWID:

@@ -68,6 +68,9 @@ export const timestampLength = (scale: number) => (scale === 0 ? 19 : 20 + scale
 /** Bytes of a TIMESTAMP(scale) WITH TIME ZONE string: the timestamp and `+hh:mm`. */
 export const timestampTzLength = (scale: number) => timestampLength(scale) + 6
 
+const TIMESTAMP_TZ_TEXT =
+  /^(\d{4}-\d{2}-\d{2}[-T ]\d{2}[.:]\d{2}[.:]\d{2}(?:[.,]\d{1,12})?)\s*(?:(Z)|([-+])(\d{1,2})(?::?(\d{2}))?)?$/i
+
 /**
  * Canonical TIMESTAMP WITH TIME ZONE: `yyyy-mm-dd-hh.mm.ss.ffffff+hh:mm`.
  * Accepts `Z`, `+hh:mm`, `+hhmm` or `+hh` after the timestamp, with or
@@ -75,18 +78,40 @@ export const timestampTzLength = (scale: number) => timestampLength(scale) + 6
  * the emulator's IMPLICIT_TIMEZONE is +00:00).
  */
 export function normalizeTimestampTz(text: string, scale = 6): string {
-  const t = text.trim()
-  const m = /\s*(?:(Z)|([-+])(\d{1,2})(?::?(\d{2}))?)$/i.exec(t)
-  const zoneStart = m && /\d[.:]\d{2}[.:]\d{2}/.test(t.slice(0, m.index)) ? m.index : t.length
+  const m = TIMESTAMP_TZ_TEXT.exec(text.trim())
+  if (!m) throw new RangeError(`invalid timestamp with time zone: ${text}`)
   let zone = '+00:00'
-  if (m && zoneStart < t.length && !m[1]) {
-    const hours = Number(m[3])
-    const minutes = Number(m[4] ?? 0)
+  if (m[3]) {
+    const hours = Number(m[4])
+    const minutes = Number(m[5] ?? 0)
     if (hours > 14 || minutes > 59 || (hours === 14 && minutes > 0))
       throw new RangeError(`invalid time zone: ${text}`)
-    zone = `${m[2]}${pad(hours)}:${pad(minutes)}`
+    zone = `${m[3]}${pad(hours)}:${pad(minutes)}`
   }
-  return normalizeTimestamp(t.slice(0, zoneStart), scale) + zone
+  return normalizeTimestamp(m[1]!, scale) + zone
+}
+
+/**
+ * Move a canonical TIMESTAMP WITH TIME ZONE's timestamp part to another
+ * offset (in minutes), keeping the fraction: storage keeps it in UTC so
+ * text order is time order, and reads move it back to its own zone.
+ */
+export function shiftTimestamp(canonical: string, minutes: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})\.(\d{2})\.(\d{2})(\.\d+)?$/.exec(canonical)
+  if (!m) throw new RangeError(`invalid timestamp: ${canonical}`)
+  const d = new Date(0)
+  d.setUTCFullYear(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  d.setUTCHours(Number(m[4]), Number(m[5]) + minutes, Number(m[6]))
+  const iso = d.toISOString()
+  const year = String(d.getUTCFullYear()).padStart(4, '0')
+  return `${year}${iso.slice(iso.indexOf('-', 1), 10)}-${iso.slice(11, 19).replace(/:/g, '.')}${m[7] ?? ''}`
+}
+
+/** Zone of a canonical TIMESTAMP WITH TIME ZONE, in minutes east of UTC. */
+export function zoneMinutes(canonical: string): number {
+  const zone = canonical.slice(-6)
+  const minutes = Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6))
+  return zone[0] === '-' ? -minutes : minutes
 }
 
 /** Fraction digits of a TIMESTAMP from its described length. */

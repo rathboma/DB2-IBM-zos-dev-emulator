@@ -131,7 +131,7 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
 - Logins are plain user ID and password only. No encrypted passwords, TLS or
   Kerberos.
 - No LOBs, XML or BOOLEAN yet
-- DECFLOAT values are stored as text, so SQL arithmetic on them isn't exact
+- DECFLOAT values are kept exact, but SQL compares and sorts them as text
 - No public document gives the DRDA type code z/OS uses for TIMESTAMP WITH
   TIME ZONE. The emulator sends X'B2', and db2-node reads it.
 - No double-byte or mixed EBCDIC (Japanese, Chinese, Korean code pages)
