@@ -1,18 +1,18 @@
 import { fromSqlite } from '../engine/sql-error'
 import { SqlError } from '../engine/sql-error'
 import { wireField } from '../reply/columns'
-import { openQueryReply, rdbReply, Svrcod } from '../reply/messages'
+import { openQueryReply, rdbReply, Svrcod, svrcod } from '../reply/messages'
 import { queryDescriptor } from '../reply/query-data'
 import type { RowContext } from '../reply/query-data'
 import { NO_DATA, sqlcard } from '../reply/sqlca'
 import { CP } from '../wire/codepoints.generated'
-import { ddm, readUnsigned } from '../wire/ddm'
+import { ddm, readUnsigned, u8 } from '../wire/ddm'
 import { ProtocolViolation } from '../wire/errors'
 import { object, reply } from './command'
 import type { Command, ReplyItem } from './command'
 import type { Connection } from './connection'
 import { sectionKey } from './packages'
-import { blockSizeOf, finished, nextBlocks } from './queries'
+import { blockSizeOf, finished, hasLobs, nextBlocks } from './queries'
 import type { OpenQuery } from './queries'
 import { errorCard, parameterSets, preparedIn, section, sqlcaContext } from './sql-support'
 
@@ -56,13 +56,24 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
     const { rows = [] } = p.run(conn.engine!, values)
     const cfg = conn.config
     const fixedRow = p.forUpdate || (cfg.currentData && !p.readOnly)
+    const lobFormat = {
+      dynamic: cmd.params.get(CP.DYNDTAFMT)?.[0] === 0xf1,
+      small: Number(readUnsigned(cmd.params.get(CP.SMLDTASZ)) ?? 32767),
+      medium: Number(readUnsigned(cmd.params.get(CP.MEDDTASZ)) ?? 1024 * 1024),
+    }
     q = {
       instance: conn.nextQueryId++,
       section: sectionKey(ref),
-      fields: p.columns.map((c) => wireField(c.type, cfg.ebcdic, cfg.unicode, cfg.ebcdic)),
+      fields: p.columns.map((c) =>
+        wireField(c.type, cfg.ebcdic, cfg.unicode, cfg.ebcdic, lobFormat.dynamic ? 9 : 8),
+      ),
       rows,
       next: 0,
       carry: Buffer.alloc(0),
+      extdta: [],
+      lobFormat,
+      references: new Map(),
+      nextReference: 1n,
       fixedRow,
       hold: heldPackage(ref.packageId),
       blockSize: blockSizeOf(readUnsigned(cmd.params.get(CP.QRYBLKSZ))),
@@ -87,11 +98,17 @@ export function opnqry(conn: Connection, cmd: Command): ReplyItem[] {
   return out
 }
 
-/** QRYDTA blocks, then ENDQRYRM + SQLCARD +100 once the rows run out. */
+/**
+ * QRYDTA blocks (and EXTDTA), then ENDQRYRM + SQLCARD +100 once the rows
+ * run out. A cursor with LOB columns stays open after its last rows (no
+ * fast implicit close, as on z/OS), so their progressive references can
+ * still be read; it ends at the next CNTQRY.
+ */
 function dataReplies(conn: Connection, q: OpenQuery, cmd: Command): ReplyItem[] {
   const rowset = readUnsigned(cmd.params.get(CP.QRYROWSET))
-  const out = nextBlocks(q, rowContext(conn), rowset).map((b) => object(ddm(CP.QRYDTA, b)))
-  if (finished(q) && (out.length === 0 || !q.fixedRow)) {
+  q.references.clear()
+  const out = nextBlocks(q, rowContext(conn), rowset).map((o) => object(ddm(o.codePoint, o.data)))
+  if (finished(q) && (out.length === 0 || (!q.fixedRow && !hasLobs(q)))) {
     conn.queries.delete(q.instance)
     out.push(reply(rdbReply(CP.ENDQRYRM, Svrcod.WARNING, conn.config.location, conn.ddm)))
     out.push(object(sqlcard(NO_DATA, sqlcaContext(conn))))
@@ -125,4 +142,27 @@ export function clsqry(conn: Connection, cmd: Command): ReplyItem[] {
   const instance = queryInstance(cmd)
   if (instance === undefined || !conn.queries.delete(instance)) return queryNotOpen(conn)
   return [object(sqlcard(undefined, sqlcaContext(conn)))]
+}
+
+/**
+ * GETNXTCHK: the next chunk of a LOB value left behind a progressive
+ * reference: EXTDTA (a null indicator for a nullable column, then up to
+ * GETNXTLEN bytes) and ENDDTARM, whose ENDDTA says when it was the last.
+ * A reference lives until the next CNTQRY on its cursor (-423 after that);
+ * a closed cursor gives -501.
+ */
+export function getnxtchk(conn: Connection, cmd: Command): ReplyItem[] {
+  const q = conn.queries.get(queryInstance(cmd) ?? -1n)
+  if (!q) return [errorCard(conn, new SqlError(-501, '24501', []))]
+  const ref = q.references.get(cmd.params.get(CP.GETNXTREF)?.toString('hex') ?? '')
+  if (!ref) return [errorCard(conn, new SqlError(-423, '0F001', []))]
+  if (cmd.params.get(CP.GETNXTFST)?.[0] === 0xf1) ref.pos = 0
+  const max = readUnsigned(cmd.params.get(CP.GETNXTLEN)) ?? ref.data.length
+  const chunk = ref.data.subarray(ref.pos, ref.pos + max)
+  ref.pos += chunk.length
+  const last = ref.pos >= ref.data.length
+  return [
+    object(ddm(CP.EXTDTA, ref.nullable ? Buffer.concat([Buffer.of(0), chunk]) : chunk)),
+    reply(ddm(CP.ENDDTARM, svrcod(Svrcod.INFO), u8(CP.ENDDTA, last ? 0xf1 : 0xf0))),
+  ]
 }

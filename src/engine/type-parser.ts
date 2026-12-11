@@ -75,21 +75,9 @@ export function parseType(
     case 'TIME':
       type = t('TIME', SqlType.TIME, 8)
       break
-    case 'TIMESTAMP': {
-      const [scale = 6] = p.args()
-      if (scale > 12) throw invalid(word)
-      if (p.optional('WITH')) {
-        if (!p.optional('TIME') || !p.optional('ZONE')) throw invalid('WITH')
-        type = t('TIMESTAMP WITH TIME ZONE', SqlType.TIMESTAMP_TZ, timestampTzLength(scale), {
-          scale,
-        })
-      } else {
-        if (p.optional('WITHOUT') && !(p.optional('TIME') && p.optional('ZONE')))
-          throw invalid('WITHOUT')
-        type = t('TIMESTAMP', SqlType.TIMESTAMP, timestampLength(scale), { scale })
-      }
+    case 'TIMESTAMP':
+      type = timestampType(p, t)
       break
-    }
     case 'DECFLOAT': {
       const [digits = 34] = p.args()
       if (digits !== 16 && digits !== 34) throw invalid(word)
@@ -98,6 +86,11 @@ export function parseType(
     }
     case 'ROWID':
       type = t('ROWID', SqlType.ROWID, 40)
+      break
+    case 'BLOB':
+    case 'CLOB':
+    case 'DBCLOB':
+      type = lobType(word, p, t, scheme)
       break
     default:
       throw unsupported(word ?? 'end of statement')
@@ -146,6 +139,38 @@ function stringType(word: string, p: TypeReader, t: Make, scheme: EncodingScheme
   }
 }
 
+/** TIMESTAMP(p) [WITH TIME ZONE | WITHOUT TIME ZONE]. */
+function timestampType(p: TypeReader, t: Make): Db2Type {
+  const [scale = 6] = p.args()
+  if (scale > 12) throw invalid('TIMESTAMP')
+  if (p.optional('WITH')) {
+    if (!p.optional('TIME') || !p.optional('ZONE')) throw invalid('WITH')
+    return t('TIMESTAMP WITH TIME ZONE', SqlType.TIMESTAMP_TZ, timestampTzLength(scale), { scale })
+  }
+  if (p.optional('WITHOUT') && !(p.optional('TIME') && p.optional('ZONE'))) throw invalid('WITHOUT')
+  return t('TIMESTAMP', SqlType.TIMESTAMP, timestampLength(scale), { scale })
+}
+
+/** Largest LOB: 2 GB - 1 bytes (characters for DBCLOB: 1 G - 1). */
+const MAX_LOB = 2147483647
+
+/** BLOB(n), CLOB(n) and DBCLOB(n), with K, M or G after n; default 1M. */
+function lobType(word: string, p: TypeReader, t: Make, scheme: EncodingScheme): Db2Type {
+  const max = word === 'DBCLOB' ? MAX_LOB >> 1 : MAX_LOB
+  // 2G (1G for DBCLOB) is allowed and means the largest size.
+  let [n = 1024 * 1024] = p.args()
+  if (n === max + 1) n = max
+  if (n < 1 || n > max) throw invalid(word)
+  if (word === 'BLOB') return t('BLOB', SqlType.BLOB, n)
+  if (word === 'DBCLOB') {
+    p.ccsidClause()
+    return t('DBCLOB', SqlType.DBCLOB, n, { charKind: 'graphic' })
+  }
+  const kind = p.subtype(scheme)
+  if (kind === 'bit') throw invalid('BIT')
+  return t('CLOB', SqlType.CLOB, n, { charKind: kind })
+}
+
 const invalid = (word: string | undefined) => new SqlError(-604, '42611', [word ?? ''])
 /** The emulator does not model this type yet (see README). */
 const unsupported = (word: string) =>
@@ -178,6 +203,8 @@ class TypeReader {
     while (this.tokens[this.pos] && this.tokens[this.pos]!.text !== ')') {
       const t = this.tokens[this.pos]!
       if (t.kind === 'number') out.push(Number(t.text))
+      else if (isWord(t, 'K', 'M', 'G') && this.tokens[this.pos - 1]?.kind === 'number')
+        out.push(out.pop()! * 1024 ** (t.text === 'K' ? 1 : t.text === 'M' ? 2 : 3))
       else if (t.text !== ',' && !isWord(t, 'BYTE', 'BYTES', 'CODEUNITS32', 'OCTETS'))
         throw invalid(t.text)
       this.pos++

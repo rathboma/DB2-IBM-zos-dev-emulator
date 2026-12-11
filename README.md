@@ -112,6 +112,8 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
 - Big-endian numbers and System/370 hex floats for REAL and DOUBLE
 - DECFLOAT(16) and DECFLOAT(34)
 - TIMESTAMP WITH TIME ZONE (its DRDA type code is a guess, see below)
+- BLOB, CLOB and DBCLOB: values inside the row, as EXTDTA, or read in chunks
+  through progressive references (GETNXTCHK), and streamed LOB parameters
 - Unicode tables (and the Unicode catalog) inside an EBCDIC subsystem
 - z/OS style errors (SQLERRP `DSN...`, no message text)
 - Packages: an unbound package gives SQLCODE -805
@@ -130,7 +132,8 @@ security mechanisms). See `EmulatorOptions` in [src/config.ts](src/config.ts).
   the Unicode column descriptors follow Apache Derby.
 - Logins are plain user ID and password only. No encrypted passwords, TLS or
   Kerberos.
-- No LOBs, XML or BOOLEAN yet
+- No XML or BOOLEAN yet, and no LOB locators (clients get LOB values, not
+  locators)
 - DECFLOAT values are kept exact, but SQL compares and sorts them as text
 - No public document gives the DRDA type code z/OS uses for TIMESTAMP WITH
   TIME ZONE. The emulator sends X'B2', and db2-node reads it.

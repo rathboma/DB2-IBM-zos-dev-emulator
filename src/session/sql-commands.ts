@@ -13,7 +13,7 @@ import type { Command, Handler, ReplyItem } from './command'
 import type { Connection } from './connection'
 import { sectionKey } from './packages'
 import type { PackageRef } from './packages'
-import { cntqry, clsqry, opnqry } from './query-commands'
+import { cntqry, clsqry, getnxtchk, opnqry } from './query-commands'
 import {
   endUnitOfWork,
   errorCard,
@@ -148,6 +148,7 @@ export const sqlHandlers = new Map<number, Handler>([
   [CP.PRPSQLSTT, prepare],
   [CP.DSCSQLSTT, describe],
   [CP.OPNQRY, opnqry],
+  [CP.GETNXTCHK, getnxtchk],
   [CP.CNTQRY, cntqry],
   [CP.CLSQRY, clsqry],
   [CP.EXCSQLIMM, executeImmediate],

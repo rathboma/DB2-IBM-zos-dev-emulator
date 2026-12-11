@@ -36,6 +36,8 @@ export function wireField(
   ebcdic: CcsidSet,
   unicode: CcsidSet,
   session: SessionCcsids,
+  /** Bytes of a LOB's placeholder in the row: 8 (its length), or 9 with DYNDTAFMT (a status first). */
+  lobPlaceholder: 8 | 9 = 8,
 ): WireField {
   const n = t.nullable ? 1 : 0
   const field = (drda: number, length: number, ccsid = 0, override = false): WireField => ({
@@ -73,6 +75,14 @@ export function wireField(
       return field(0xc2, t.length)
     case SqlType.ROWID:
       return field(0x1e, t.length)
+    case SqlType.BLOB:
+      return field(0xc8, 0x8000 | lobPlaceholder)
+    case SqlType.DBCLOB:
+      return field(0xcc, 0x8000 | lobPlaceholder, set.graphic, set.graphic !== session.graphic)
+    case SqlType.CLOB:
+      return t.charKind === 'mixed'
+        ? field(0xce, 0x8000 | lobPlaceholder, set.mixed, set.mixed !== session.mixed)
+        : field(0xca, 0x8000 | lobPlaceholder, set.sbcs, set.sbcs !== session.sbcs)
     case SqlType.GRAPHIC:
     case SqlType.VARGRAPHIC: {
       const ccsid = set.graphic

@@ -49,6 +49,14 @@ export class Database {
   private txOwner: number | undefined
   private catalogAtBegin: ReturnType<Catalog['snapshot']> | undefined
 
+  constructor() {
+    // Db2's casting functions to LOB types: the value is kept as it is. An
+    // empty blob would come back from a function as NULL, so it becomes ''.
+    const same = (v: unknown) => (v instanceof Uint8Array && v.length === 0 ? '' : v) as never
+    for (const name of ['BLOB', 'CLOB', 'DBCLOB'])
+      this.db.function(name, { deterministic: true, varargs: true }, same)
+  }
+
   prepare(sql: string, session: EngineSession): Prepared {
     let tokens: Token[]
     try {
