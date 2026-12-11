@@ -54,6 +54,7 @@ Options (`EmulatorOptions` in `src/config.ts`):
 | `users`                    | any                                                | `{ USER: 'password' }`; wrong ones get SECCHKRM (SQL30082N)                   |
 | `packages`                 | NULLID SYSSH\*, SYSSN\*, SYSLH\*, SYSLN\*, SYSSTAT | Bound packages; others give SQLCODE -805                                      |
 | `currentData`              | `false`                                            | CURRENTDATA(YES): ambiguous cursors use fixed row protocol                    |
+| `keepDynamic`              | `false`                                            | KEEPDYNAMIC(YES): prepared statements survive COMMIT                          |
 
 ## What it reproduces
 

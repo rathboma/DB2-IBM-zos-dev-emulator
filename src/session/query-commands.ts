@@ -7,6 +7,7 @@ import type { RowContext } from '../reply/query-data'
 import { NO_DATA, sqlcard } from '../reply/sqlca'
 import { CP } from '../wire/codepoints.generated'
 import { ddm, readUnsigned } from '../wire/ddm'
+import { ProtocolViolation } from '../wire/errors'
 import { object, reply } from './command'
 import type { Command, ReplyItem } from './command'
 import type { Connection } from './connection'
@@ -98,13 +99,20 @@ function dataReplies(conn: Connection, q: OpenQuery, cmd: Command): ReplyItem[] 
   return out
 }
 
+/** QRYINSID: an 8-byte query instance id. */
+function queryInstance(cmd: Command): bigint | undefined {
+  const id = cmd.params.get(CP.QRYINSID)
+  if (!id) return undefined
+  if (id.length !== 8) throw new ProtocolViolation(`QRYINSID of ${id.length} bytes`)
+  return id.readBigUInt64BE()
+}
+
 function queryNotOpen(conn: Connection): ReplyItem[] {
   return [reply(rdbReply(CP.QRYNOPRM, Svrcod.ERROR, conn.config.location, conn.ddm))]
 }
 
 export function cntqry(conn: Connection, cmd: Command): ReplyItem[] {
-  const id = cmd.params.get(CP.QRYINSID)
-  const q = id ? conn.queries.get(id.readBigUInt64BE()) : undefined
+  const q = conn.queries.get(queryInstance(cmd) ?? -1n)
   if (!q) return queryNotOpen(conn)
   const size = readUnsigned(cmd.params.get(CP.QRYBLKSZ))
   if (size) q.blockSize = blockSizeOf(size)
@@ -114,8 +122,7 @@ export function cntqry(conn: Connection, cmd: Command): ReplyItem[] {
 }
 
 export function clsqry(conn: Connection, cmd: Command): ReplyItem[] {
-  const id = cmd.params.get(CP.QRYINSID)
-  const instance = id?.readBigUInt64BE()
+  const instance = queryInstance(cmd)
   if (instance === undefined || !conn.queries.delete(instance)) return queryNotOpen(conn)
   return [object(sqlcard(undefined, sqlcaContext(conn)))]
 }

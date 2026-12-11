@@ -4,7 +4,7 @@ import { startEmulator } from './server'
 
 const { values } = parseArgs({
   options: {
-    port: { type: 'string', default: '446' },
+    port: { type: 'string', default: '50446' },
     host: { type: 'string', default: '127.0.0.1' },
     profile: { type: 'string', default: 'zos' },
     location: { type: 'string' },

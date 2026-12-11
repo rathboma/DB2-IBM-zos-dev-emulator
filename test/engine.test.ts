@@ -61,8 +61,19 @@ describe('SQL engine', () => {
     expect(() => run('INSERT INTO T4 VALUES (2)', [], b)).toThrow(
       expect.objectContaining({ sqlcode: -911 }),
     )
+    // Uncommitted rows are not visible: the reader times out as on z/OS.
+    expect(() => run('SELECT COUNT(*) FROM T4', [], b)).toThrow(
+      expect.objectContaining({ sqlcode: -911 }),
+    )
     db.rollback(1)
     expect(run('SELECT COUNT(*) FROM T4', [], b).rows).toEqual([[0n]])
+  })
+
+  it('ignores a rollback after close', () => {
+    db = new Database()
+    run('CREATE TABLE T5 (ID INT)')
+    db.close()
+    expect(() => db.rollback(1)).not.toThrow()
   })
 
   it('applies SET CLIENT and WLM_SET_CLIENT_INFO', () => {

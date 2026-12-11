@@ -1,6 +1,6 @@
 import { getCodec } from '../codec/ccsid'
 import { EngineSession } from '../engine/special'
-import { rdbReply, svrcod, Svrcod } from '../reply/messages'
+import { protocolError, rdbReply, svrcod, Svrcod } from '../reply/messages'
 import { CP } from '../wire/codepoints.generated'
 import { ddm, readUnsigned, u16, u8 } from '../wire/ddm'
 import { reply } from './command'
@@ -80,9 +80,10 @@ function secchk(conn: Connection, cmd: Command) {
     .toUpperCase()
   const passwordBytes = cmd.params.get(CP.PASSWORD)
   const password = passwordBytes ? conn.ddm.decode(passwordBytes) : undefined
-  const fail = (code: number) => [
-    reply(ddm(CP.SECCHKRM, svrcod(Svrcod.ERROR), u8(CP.SECCHKCD, code))),
-  ]
+  const fail = (code: number) => {
+    conn.secchkFailed = true
+    return [reply(ddm(CP.SECCHKRM, svrcod(Svrcod.ERROR), u8(CP.SECCHKCD, code)))]
+  }
   if (conn.secmec === undefined) return fail(0x0a)
   if (!user) return fail(0x12) // user id missing
   if (conn.secmec === 3 && password === undefined) return fail(0x10) // password missing
@@ -94,13 +95,19 @@ function secchk(conn: Connection, cmd: Command) {
   }
   conn.user = user
   conn.authenticated = true
+  conn.secchkFailed = false
   return [reply(ddm(CP.SECCHKRM, svrcod(Svrcod.INFO), u8(CP.SECCHKCD, 0x00)))]
 }
 
 /** ACCRDB: open the location. Replies ACCRDBRM without a connect SQLCARD. */
 function accrdb(conn: Connection, cmd: Command) {
   const cfg = conn.config
-  if (!conn.authenticated || !conn.user) return [] // SECCHK failed: the chained ACCRDB gets no reply
+  if (!conn.authenticated || !conn.user) {
+    // After a failed SECCHK the chained ACCRDB gets no reply; without any
+    // SECCHK it is out of order.
+    if (conn.secchkFailed) return []
+    return [reply(protocolError(0x03))]
+  }
   const name = conn.ddm.decode(cmd.params.get(CP.RDBNAM) ?? Buffer.alloc(0)).trim()
   if (name.toUpperCase() !== cfg.location)
     return [reply(rdbReply(CP.RDBNFNRM, Svrcod.ERROR, name, conn.ddm))]

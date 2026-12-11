@@ -1,7 +1,7 @@
 import { getCodec } from '../codec/ccsid'
 import type { Prepared, RunResult } from '../engine/database'
 import { SqlError, fromSqlite } from '../engine/sql-error'
-import { rdbReply, Svrcod } from '../reply/messages'
+import { endUow, rdbReply, Svrcod } from '../reply/messages'
 import { sqlcard } from '../reply/sqlca'
 import type { SqlCa, SqlcaContext } from '../reply/sqlca'
 import { CP } from '../wire/codepoints.generated'
@@ -66,11 +66,18 @@ export function parameterSets(conn: Connection, cmd: Command): unknown[][] {
   return sets
 }
 
-/** The statement prepared in a section, or the error its PREPARE got. */
-export function preparedIn(conn: Connection, ref: PackageRef): Prepared {
+/**
+ * The statement prepared in a section, or the error its PREPARE got. A
+ * section with none fails as z/OS does: -514 for a cursor (OPEN, DESCRIBE),
+ * -518 for EXECUTE.
+ */
+export function preparedIn(conn: Connection, ref: PackageRef, execute = false): Prepared {
   const state = conn.sections.get(sectionKey(ref))
   if (state?.error) throw state.error
-  if (!state?.prepared) throw new SqlError(-514, '26501', [`S${ref.section}`])
+  if (!state?.prepared) {
+    if (execute) throw new SqlError(-518, '07003', [])
+    throw new SqlError(-514, '26501', [`S${ref.section}`])
+  }
   return state.prepared
 }
 
@@ -82,7 +89,10 @@ export function ranReply(conn: Connection, p: Prepared, result: RunResult): Repl
     conn.updated = true
     out.push(reply(rdbReply(CP.RDBUPDRM, Svrcod.INFO, conn.config.location, conn.ddm)))
   }
-  if (p.kind === 'commit' || p.kind === 'rollback') endUnitOfWork(conn, p.kind === 'commit')
+  if (p.kind === 'commit' || p.kind === 'rollback') {
+    endUnitOfWork(conn, p.kind === 'commit')
+    out.push(reply(endUow(p.kind === 'commit', conn.config.location, conn.ddm)))
+  }
   const ca: SqlCa = result.noRows
     ? { sqlcode: 100, sqlstate: '02000', errd: [0, 0, 0, -1, 0, 0] }
     : { sqlcode: 0, sqlstate: '00000', errd: [0, 0, result.rowCount, -1, 0, 0] }
@@ -90,10 +100,17 @@ export function ranReply(conn: Connection, p: Prepared, result: RunResult): Repl
   return out
 }
 
-/** End the unit of work: commit or roll back, and close cursors not held. */
+/**
+ * End the unit of work: commit or roll back, and close cursors not held.
+ * Without KEEPDYNAMIC, prepared statements go too, except those of held
+ * cursors still open.
+ */
 export function endUnitOfWork(conn: Connection, commit: boolean) {
   if (commit) conn.db.commit(conn.id)
   else conn.db.rollback(conn.id)
   conn.updated = false
   for (const [id, q] of conn.queries) if (!q.hold || !commit) conn.queries.delete(id)
+  if (conn.config.keepDynamic) return
+  const open = new Set([...conn.queries.values()].map((q) => q.section))
+  for (const key of conn.sections.keys()) if (!open.has(key)) conn.sections.delete(key)
 }

@@ -45,6 +45,12 @@ export interface EmulatorOptions {
   packages?: string[]
   /** CURRENTDATA(YES): cursors without FOR READ ONLY get one row per fetch. */
   currentData?: boolean
+  /**
+   * KEEPDYNAMIC(YES): prepared statements survive COMMIT. Off by default, as
+   * the NULLID packages are bound: COMMIT and ROLLBACK drop every prepared
+   * statement except one with an open held cursor.
+   */
+  keepDynamic?: boolean
   /** Called with one line per request and reply, for debugging. */
   log?: (line: string) => void
 }
@@ -70,6 +76,7 @@ export interface ServerConfig {
   users: Record<string, string> | undefined
   packages: string[]
   currentData: boolean
+  keepDynamic: boolean
   log: ((line: string) => void) | undefined
   /** REAL and DOUBLE go out as System/370 hexadecimal floating point. */
   hexFloat: boolean
@@ -132,6 +139,7 @@ export function resolveConfig(o: EmulatorOptions = {}): ServerConfig {
     users: o.users,
     packages: o.packages ?? DEFAULT_PACKAGES,
     currentData: o.currentData ?? false,
+    keepDynamic: o.keepDynamic ?? false,
     log: o.log,
     hexFloat: typdefnam === 'QTDSQL370',
   }

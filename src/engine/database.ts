@@ -101,7 +101,8 @@ export class Database {
       params,
       forUpdate: t.forUpdate,
       readOnly: t.readOnly,
-      run: (_s, values) => {
+      run: (s, values) => {
+        this.read(s)
         const bound = values.map((v, i) => toStored(params[i], v))
         try {
           const rows = stmt.all(...bound).map((r) => Object.values(r as object))
@@ -179,6 +180,17 @@ export class Database {
     throw new SqlError(-440, '42884', [name, 'PROCEDURE'])
   }
 
+  /**
+   * Reads share the one SQLite handle, so while another connection has
+   * uncommitted changes a read would see them. z/OS under CS without
+   * currently committed data waits on the lock instead; answer as its
+   * timeout does.
+   */
+  private read(s: EngineSession) {
+    if (this.txOwner !== undefined && this.txOwner !== s.id)
+      throw new SqlError(-911, '40001', ['00C9008E', '00000302'])
+  }
+
   /** Run a change under the session's unit of work. */
   private write<T>(s: EngineSession, fn: () => T): T {
     if (this.txOwner !== undefined && this.txOwner !== s.id)
@@ -196,20 +208,20 @@ export class Database {
   }
 
   commit(id: number) {
-    if (this.txOwner !== id) return
+    if (this.txOwner !== id || !this.db.isOpen) return
     this.db.exec('COMMIT')
     this.txOwner = undefined
   }
 
   rollback(id: number) {
-    if (this.txOwner !== id) return
+    if (this.txOwner !== id || !this.db.isOpen) return
     this.db.exec('ROLLBACK')
     this.txOwner = undefined
     if (this.catalogAtBegin) this.catalog.restore(this.catalogAtBegin)
   }
 
   close() {
-    this.db.close()
+    if (this.db.isOpen) this.db.close()
   }
 }
 

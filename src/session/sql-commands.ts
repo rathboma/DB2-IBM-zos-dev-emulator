@@ -105,7 +105,7 @@ function execute(conn: Connection, cmd: Command): ReplyItem[] {
     const procedure = cmd.params.get(CP.PRCNAM)
     const p = procedure
       ? conn.db.prepare(`CALL ${conn.ddm.decode(procedure).trim()}`, conn.engine!)
-      : preparedIn(conn, ref)
+      : preparedIn(conn, ref, true)
     const sets = parameterSets(conn, cmd)
     let total: RunResult = { rowCount: 0, noRows: false }
     for (const values of sets.length ? sets : [[]]) {

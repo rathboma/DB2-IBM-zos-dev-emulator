@@ -43,10 +43,13 @@ export async function startEmulator(options: EmulatorOptions = {}): Promise<Emul
       `HOSTNAME=${config.host};PORT=${port};DATABASE=${config.location};UID=${user};PWD=${password}`,
     close: () =>
       new Promise((resolve) => {
+        const gone = [...sockets].map((s) => new Promise((r) => s.once('close', r)))
         for (const s of sockets) s.destroy()
         server.close(() => {
-          database.close()
-          resolve()
+          void Promise.all(gone).then(() => {
+            database.close()
+            resolve()
+          })
         })
       }),
   }

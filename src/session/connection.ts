@@ -19,6 +19,8 @@ import { sqlHandlers } from './sql-commands'
 
 const handlers = new Map<number, Handler>([...handshakeHandlers, ...sqlHandlers])
 
+/** Most DSSs one request chain may hold. */
+const MAX_CHAIN = 10_000
 /** One client connection: DSS framing, the DRDA state machine and per-connection SQL state. */
 export class Connection {
   private readonly reader = new DssReader()
@@ -30,6 +32,8 @@ export class Connection {
   secmec: number | undefined
   user: string | undefined
   authenticated = false
+  /** The last SECCHK failed: its chained ACCRDB gets no reply of its own. */
+  secchkFailed = false
   engine: EngineSession | undefined
   client: ClientFormat | undefined
   /** CCSID of DDM character parameters: 500 until UNICODEMGR 1208 is agreed. */
@@ -55,6 +59,7 @@ export class Connection {
     try {
       for (const dss of this.reader.push(chunk)) {
         this.pending.push(dss)
+        if (this.pending.length > MAX_CHAIN) throw new ProtocolViolation('request chain too long')
         if (!dss.chained) {
           const chain = this.pending
           this.pending = []

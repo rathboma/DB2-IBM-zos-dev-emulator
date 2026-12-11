@@ -21,11 +21,16 @@ export interface Dss {
  * a first segment with the length's high bit set, then continuation segments
  * that each start with a 2-byte length (high bit set while more follow).
  */
+/** Most bytes a connection may buffer before a DSS or chain completes. */
+export const MAX_BUFFERED = 64 * 1024 * 1024
+
 export class DssReader {
   private buffer: Buffer = Buffer.alloc(0)
 
   push(chunk: Buffer): Dss[] {
     this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk
+    if (this.buffer.length > MAX_BUFFERED)
+      throw new ProtocolViolation(`more than ${MAX_BUFFERED} bytes without a complete DSS`)
     const out: Dss[] = []
     for (;;) {
       const dss = this.next()
