@@ -113,10 +113,12 @@ IBM's drivers check for a Db2 Connect licence whenever they connect to Db2
 for z/OS or IBM i, and the emulator answers like a server that hasn't been
 activated (see [below](#ibms-own-drivers-wont-connect)). If you already
 connect to a mainframe with a Db2 Connect client licence, the same licence
-should work here. We haven't run these examples ourselves, since we don't have
-a licence.
+should work here. We haven't run these examples against the emulator, since
+we don't have a licence.
 
-JDBC: put `db2jcc_license_cisuz.jar` on the classpath next to the driver.
+JDBC: put the Db2 Connect licence jar that matches your driver on the
+classpath: `db2jcc_license_consv*.jar` for JCC 4.33 and later,
+`db2jcc_license_cisuz.jar` for older drivers.
 
 ```java
 Connection conn = DriverManager.getConnection(
