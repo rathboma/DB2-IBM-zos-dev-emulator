@@ -80,6 +80,71 @@ await emulator.close()
 Each emulator picks a free port and gets its own database, so tests can run
 several with different settings.
 
+## Connecting with drivers
+
+### db2-node
+
+[db2-node](https://github.com/rathboma/db2-node) connects with no licence
+and no native code. We run this against the Docker image:
+
+```ts
+import { connect } from 'db2-node'
+
+const conn = await connect({
+  host: '127.0.0.1',
+  port: 50446,
+  database: 'DSNLOC1',
+  user: 'IBMUSER',
+  password: 'SYS1',
+})
+
+await conn.execute('CREATE TABLE ITEMS (ID INT, NAME VARCHAR(20), PRICE DOUBLE)')
+await conn.execute('INSERT INTO ITEMS VALUES (?, ?, ?)', [1, 'pear', 0.5])
+
+const { rows } = await conn.query('SELECT * FROM ITEMS')
+console.log(rows) // [ { ID: 1, NAME: 'pear', PRICE: 0.5 } ]
+
+await conn.close()
+```
+
+### IBM's drivers (JDBC, CLI, ibm_db)
+
+IBM's drivers check for a Db2 Connect licence whenever they connect to Db2
+for z/OS or IBM i, and the emulator answers like a server that hasn't been
+activated (see [below](#ibms-own-drivers-wont-connect)). If you already
+connect to a mainframe with a Db2 Connect client licence, the same licence
+should work here. We haven't run these examples against the emulator, since
+we don't have a licence.
+
+JDBC: put the Db2 Connect licence jar that matches your driver on the
+classpath: `db2jcc_license_consv*.jar` for JCC 4.33 and later,
+`db2jcc_license_cisuz.jar` for older drivers.
+
+```java
+Connection conn = DriverManager.getConnection(
+    "jdbc:db2://127.0.0.1:50446/DSNLOC1", "IBMUSER", "SYS1");
+```
+
+CLI, ODBC and the drivers built on them (Python `ibm_db`, Node `ibm_db`, Go
+`go_ibm_db`): copy `db2consv_zs.lic` into the `license` folder of the
+driver's install (`clidriver/license`).
+
+```python
+import ibm_db
+
+conn = ibm_db.connect(
+    "DATABASE=DSNLOC1;HOSTNAME=127.0.0.1;PORT=50446;PROTOCOL=TCPIP;UID=IBMUSER;PWD=SYS1;",
+    "", "")
+```
+
+Without a licence they stop with SQL1598N (CLI) or ERRORCODE=-4230 (JDBC).
+
+### Other DRDA clients
+
+Apache Derby's network client connects, but it assumes ASCII text and IEEE
+floats, so it reads EBCDIC strings and hex floats as garbage. It isn't useful
+against a z/OS server, real or emulated.
+
 ## Options
 
 Every option works as a flag or as a `DB2EMU_*` environment variable. Flags
